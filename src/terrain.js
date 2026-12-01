@@ -6,7 +6,7 @@
    Coordinates: X across (0..360 is the play area), D along the route (distance flown, in units; up the screen). */
 const TERR = (() => {
   const H = 640;
-  const COAST = 2.45 * H, CITY0 = 8.1 * H, CITY1 = 9.7 * H, RIVER1 = 10.6 * H, RIVER2 = 13.55 * H;
+  const COAST = 2.45 * H, CITY0 = 8.1 * H, CITY1 = 9.7 * H, RIVER1 = 10.6 * H, RIVER2 = 13.55 * H, AF_X = 180, AF_D = 7.55 * H;
 
   /* ---------- noise ---------- */
   function hash2(x, y) { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -45,6 +45,34 @@ const TERR = (() => {
   const FIELDS = [[94, 116, 60], [106, 126, 68], [84, 104, 54], [118, 132, 78], [100, 120, 64], [166, 150, 98], [154, 140, 90], [178, 160, 108], [122, 100, 74], [110, 90, 68], [78, 96, 52], [138, 134, 84]];
   const ROOFS = [[92, 90, 94], [108, 96, 90], [126, 100, 86], [84, 86, 92], [138, 126, 110], [100, 92, 88], [118, 108, 100]];
 
+  // Biggin Hill: mown grass, the perimeter track, three hangars, blast pens with Spitfires parked in them
+  const PENS = []; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + .3; PENS.push([Math.cos(a) * 150, Math.sin(a) * 104, a]); }
+  function airfield(X, D, out) {
+    const ax = X - AF_X, ad = D - AF_D;
+    if (Math.abs(ax) > 178 || Math.abs(ad) > 150) return false;
+    const e = Math.pow(Math.abs(ax) / 162, 4) + Math.pow(Math.abs(ad) / 116, 4);
+    // hangars and buildings along the north side
+    for (const [hx, hw] of [[-84, 34], [-34, 34], [16, 34]]) if (ax > hx && ax < hx + hw && ad > 120 && ad < 140) { const q = (ad - 120) / 20, v = 108 + 36 * Math.sin(q * Math.PI); out[0] = v; out[1] = v + 2; out[2] = v + 4; if (ax - hx < 1 || hx + hw - ax < 1) { out[0] *= .7; out[1] *= .7; out[2] *= .7; } return true; }
+    for (const [bx, bd, bw, bh] of [[64, 122, 16, 10], [86, 124, 10, 8], [-110, 124, 14, 9], [104, 112, 8, 6]]) if (ax > bx && ax < bx + bw && ad > bd && ad < bd + bh) { out[0] = 120; out[1] = 106; out[2] = 92; return true; }
+    if (e > 1.08) return false;
+    // blast pens: a horseshoe of earth, open to the field, a Spitfire inside
+    for (const [px, pd, a] of PENS) {
+      const dx = ax - px, dd = ad - pd, r = Math.hypot(dx, dd);
+      if (r < 13) {
+        const ca = Math.cos(-a), sa = Math.sin(-a), lx = dx * ca - dd * sa, ly = dx * sa + dd * ca; // in the pen's own frame, opening towards the field
+        if (r > 9.5 && lx > -6) { const v = 112 + vnoise(X, D) * 14; out[0] = v; out[1] = v - 6; out[2] = v - 24; return true; }
+        if (r < 8.5 && ((Math.abs(lx - 1) < 1 && Math.abs(ly) < 6) || (Math.abs(lx - 2) < 4.5 && Math.abs(ly) < .9) || (Math.abs(lx + 3.5) < .8 && Math.abs(ly) < 2.2))) { out[0] = 58; out[1] = 70; out[2] = 44; return true; }
+        out[0] = 98; out[1] = 100; out[2] = 90; return true;
+      }
+    }
+    // the perimeter track
+    if (e > .84 && e < .95) { const v = 104 + vnoise(X * .5, D * .5) * 10; out[0] = v; out[1] = v; out[2] = v - 4; return true; }
+    // the grass, mown in broad stripes, scuffed where the aircraft take off
+    const stripe = Math.sin(ax * .11) > 0 ? 1.05 : .97, t = vnoise(X * .3, D * .3);
+    out[0] = 108 * stripe + t * 8; out[1] = 132 * stripe + t * 8; out[2] = 72 * stripe;
+    if (Math.abs(ad + ax * .3) < 14 && e < .8) { const k = .2 * (1 - Math.abs(ad + ax * .3) / 14); out[0] += 30 * k; out[1] += 14 * k; out[2] += 10 * k; }
+    return true;
+  }
   // the colour of one point of ground, before haze and grain
   function ground(X, D, out) {
     let r, g, b;
@@ -90,6 +118,7 @@ const TERR = (() => {
         out[0] = 52; out[1] = 66; out[2] = 66; return;
       }
     }
+    if (Math.abs(D - AF_D) < 152 && airfield(X, D, out)) return;
     // the land: fields in rows, as the enclosures left them, hedges between, woods here and there
     const reg = hash2(Math.floor((X + 2000) / 320), Math.floor(D / 360)), ang = (reg - .5) * .6, ca = Math.cos(ang), sa = Math.sin(ang);
     let qx = X * ca - D * sa, qy = X * sa + D * ca;
@@ -149,18 +178,19 @@ const TERR = (() => {
 
   /* ---------- painting a strip, a few rows at a time ---------- */
   // strip i covers D from i*H to (i+1)*H; its canvas is gw units wide, X from -off to gw-off
-  function start(i, gw, kp) {
+  function start(i, gw, kp, route) {
+    route = route || { d0: 0, dir: 1 };
     const w = Math.ceil(gw * kp), h = Math.ceil(H * kp);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const cx = cv.getContext('2d'), img = cx.createImageData(w, h);
-    return { i, gw, kp, w, h, cv, cx, img, row: 0, done: false, fires: [] };
+    return { i, gw, kp, w, h, cv, cx, img, row: 0, done: false, fires: [], route };
   }
   const tmp = [0, 0, 0];
   function step(job, rows) {
     const { i, gw, kp, w, h, img } = job, off = (gw - 360) / 2, px = img.data;
     const end = Math.min(h, job.row + rows);
     for (let y = job.row; y < end; y++) {
-      const D = (i + 1) * H - (y + .5) / kp;
+      const D = job.route.d0 + job.route.dir * ((i + 1) * H - (y + .5) / kp);
       for (let x = 0; x < w; x++) {
         const X = (x + .5) / kp - off;
         ground(X, D, tmp);
@@ -170,6 +200,7 @@ const TERR = (() => {
         const lt = 1 + (fbm(X * .002 + 11, D * .002, 2) - .5) * .16; r *= lt; g *= lt; b *= lt;
         const L = (r + g + b) / 3; r += (L - r) * .18; g += (L - g) * .18; b += (L - b) * .18;
         r += (168 - r) * .14; g += (178 - g) * .14; b += (184 - b) * .14;
+        if (job.route.night) { const L2 = (r + g + b) / 3; r = L2 * .16 + r * .06 + 3; g = L2 * .18 + g * .06 + 6; b = L2 * .26 + b * .08 + 14; } // night: the moon, and the blackout
         const n = (hash2(x * 3 + i * 911, y * 7) - .5) * 9; r += n; g += n; b += n;
         const p = (y * w + x) * 4; px[p] = r; px[p + 1] = g; px[p + 2] = b; px[p + 3] = 255;
       }
@@ -179,12 +210,13 @@ const TERR = (() => {
       job.cx.putImageData(img, 0, 0); job.done = true; job.img = null;
       // fires burning in the bombed parts of London
       const R = mulberry32(i * 31 + 7);
-      for (let n = 0; n < 40; n++) {
-        const X = R() * 400 - 20, Dy = R() * H, D = i * H + Dy;
-        if (D > CITY0 + 300 && urban(X, D) > .7 && !isWater(X, D) && fbm(X * .02 + 9, D * .02, 2) > .66) job.fires.push([X + off, H - Dy]);
+      const night = job.route.night;
+      for (let n = 0; n < (night ? 90 : 40); n++) {
+        const X = R() * 400 - 20, Dy = R() * H, D = job.route.d0 + job.route.dir * (i * H + Dy);
+        if (D > CITY0 + 300 && urban(X, D) > .7 && !isWater(X, D) && fbm(X * .02 + 9, D * .02, 2) > (night ? .6 : .66)) job.fires.push([X + off, H - Dy]);
       }
     }
     return job.done;
   }
-  return { start, step, isWater, urban, H, CITY0 };
+  return { start, step, isWater, urban, H, CITY0, AF_X, AF_D };
 })();

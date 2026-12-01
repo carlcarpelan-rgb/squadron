@@ -14,6 +14,7 @@ put('/*FONTS*/', fonts);
 put('/*ART*/', rd('src/art.js'));
 put('/*PLANES*/', rd('src/planes.js'));
 put('/*TERRAIN*/', rd('src/terrain.js'));
+put('/*MISSIONS*/', rd('src/missions.js'));
 put('/*GAME*/', rd('src/game.js'));
 put('/*UI*/', rd('src/ui.js'));
 fs.mkdirSync(p.join(__dirname, 'dist'), { recursive: true });

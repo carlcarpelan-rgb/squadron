@@ -23,9 +23,7 @@ const PILOTS = [
 ];
 const CAMPAIGNS = [
   { id: 'bob', name: 'Battle of Britain', when: 'Summer 1940 · South-east England', open: true, missions: [
-    { id: 'm1', name: 'The Big Raid', date: '15 September 1940', where: 'The Channel to London', play: true },
-    { name: 'Channel Convoy', date: 'July 1940' }, { name: 'Eagle Day', date: '13 August 1940' }, { name: 'The Hardest Day', date: '18 August 1940' }
-  ] },
+    ] },
   { id: 'nor', name: 'Norway', when: '1941 · The fjords', tint: '#3c5868' },
   { id: 'naf', name: 'North Africa', when: '1942 · The Western Desert', tint: '#8a6e44' },
   { id: 'fra', name: 'France', when: '1944 · Over Normandy', tint: '#5a6a3e' }
@@ -60,7 +58,7 @@ const UI = {
     $('btnGo').addEventListener('click', () => { this.click(); startMission(); });
     $('btnBriefBack').addEventListener('click', () => { this.click(); this.base(); });
     $('btnHome').addEventListener('click', () => { this.click(); this.base(); });
-    $('btnAgain').addEventListener('click', () => { this.click(); this.brief('m1'); });
+    $('btnAgain').addEventListener('click', () => { this.click(); this.brief(M.id); });
     for (const el of document.querySelectorAll('.scroll')) el.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
     this.title();
   },
@@ -92,10 +90,11 @@ const UI = {
     const el = $('tab-campaign');
     el.innerHTML = '<h2 class="sec">Campaigns</h2>' + CAMPAIGNS.map(cp => {
       if (!cp.open) return '<div class="camp locked" style="--tint:' + cp.tint + '"><div class="camp-head"><div><div class="camp-name">' + cp.name + '</div><div class="camp-when">' + cp.when + '</div></div>' + svg(ICONS.lock, 'ic lk') + '</div></div>';
+      cp.missions = MISSION_ORDER.map((id, i) => Object.assign({ id, play: i === 0 || Save.d.done[MISSION_ORDER[i - 1]] || Save.d.done[id] }, MISSIONS[id]));
       return '<div class="camp open"><canvas class="camp-art" id="campArt"></canvas><div class="camp-head over"><div><div class="camp-name">' + cp.name + '</div><div class="camp-when">' + cp.when + '</div></div></div>' +
         '<ol class="missions">' + cp.missions.map((m, i) => m.play
-          ? '<li class="mission play" data-m="' + m.id + '"><span class="num">' + (i + 1) + '</span><span class="mt"><b>' + m.name + '</b><small>' + m.date + ' · ' + m.where + '</small></span><span class="ms">' + (Save.d.done[m.id] ? svg(ICONS.check, 'ic ok') : '') + (Save.d.bests[m.id] ? '<small>Best ' + fmt(Save.d.bests[m.id]) + '</small>' : '<small class="new">New</small>') + '</span></li>'
-          : '<li class="mission soon"><span class="num">' + (i + 1) + '</span><span class="mt"><b>' + m.name + '</b><small>' + m.date + '</small></span><span class="ms"><small>In the works</small></span></li>').join('') + '</ol></div>';
+          ? '<li class="mission play" data-m="' + m.id + '"><span class="num">' + (i + 1) + '</span><span class="mt"><b>' + m.name + '</b><small>' + m.date + ' · ' + m.where + '</small></span><span class="ms">' + (Save.d.done[m.id] ? svg(ICONS.check, 'ic ok') : '') + (Save.d.bests[m.id] ? '<small>Best ' + fmt(Save.d.bests[m.id]) + '</small>' : Save.d.done[m.id] ? '' : '<small class="new">New</small>') + '</span></li>'
+          : '<li class="mission locked"><span class="num">' + (i + 1) + '</span><span class="mt"><b>' + m.name + '</b><small>' + m.date + '</small></span><span class="ms">' + svg(ICONS.lock) + '<small>Fly mission ' + i + ' first</small></span></li>').join('') + '</ol></div>';
     }).join('');
     for (const li of el.querySelectorAll('.mission.play')) li.addEventListener('click', () => { this.click(); this.brief(li.dataset.m); });
     this.campArt($('campArt'));
@@ -172,6 +171,11 @@ const UI = {
   /* ---------- Briefing ---------- */
   brief(id) {
     this.hideAll(); this.menuBackdrop(); $('brief').hidden = false; Snd.init();
+    setMission(id); G.dist = 0; G.mode = 'brief'; // its ground is painted while the briefing is read
+    const n = MISSION_ORDER.indexOf(id) + 1;
+    $('briefKick').textContent = 'Battle of Britain · Mission ' + n; $('briefTitle').textContent = M.name;
+    $('briefTags').innerHTML = M.tags.map(t => '<span class="tag">' + t + '</span>').join('');
+    $('briefText').innerHTML = M.brief.map(p => '<p>' + p + '</p>').join('');
     const p = PILOTS.find(x => x.id === Save.d.pilot) || PILOTS[0];
     $('briefPilot').innerHTML = badge(p.badge) + '<div><b>' + p.name + ' · ' + p.plane + '</b><span>' + p.trait + '. ' + p.about + '</span></div>';
   },
@@ -181,8 +185,8 @@ const UI = {
     this.hideAll(); $('result').hidden = false; G.mode = 'over'; // the flight's HUD goes away under the card
     $('result').classList.toggle('lost', !R.won);
     $('resKick').textContent = R.won ? 'Mission accomplished' : 'Mission failed';
-    $('resTitle').textContent = R.won ? 'The raid is broken' : 'Shot down';
-    $('resBody').textContent = R.won ? 'The Condor is down and the bombers have turned for home. London is safe tonight.' : 'All three aircraft lost. The raid flies on to London.';
+    $('resTitle').textContent = R.won ? M.win[0] : R.why ? R.why : 'Shot down';
+    $('resBody').textContent = R.won ? M.win[1] : R.why ? 'The squadron did what it could. Rearm, and go again.' : 'All three aircraft lost. The raid flies on.';
     $('resScore').textContent = '0'; $('resKills').textContent = R.kills + ' of ' + R.seen; $('resAcc').textContent = (R.seen ? Math.round(R.kills / R.seen * 100) : 0) + '%';
     $('resBest').hidden = !R.best;
     const coins = $('resCoins'); coins.classList.toggle('void', !R.won);
@@ -190,6 +194,7 @@ const UI = {
     $('resBonusRow').hidden = !R.won; $('resBonus').textContent = '+' + R.bonus;
     $('resBank').textContent = fmt(Save.d.coins - R.earned);
     // count up: score, then coins into the fund
+    $('resBonusLbl').textContent = M.obj === 'convoy' ? 'Bonus for aircraft home and ships saved' : M.obj === 'airfield' ? 'Bonus for aircraft home and the field intact' : 'Bonus for aircraft brought home';
     const t0 = performance.now(), dur = 1100, tick = () => {
       const q = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - q, 3);
       $('resScore').textContent = fmt(R.score * e);

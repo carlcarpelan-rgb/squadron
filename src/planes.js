@@ -245,6 +245,54 @@ const PLANES = {
     finish(c, L, () => bodyPath(c, L, 0, -.4, .39, hw), camo, 'body', { hw: .036, seed: 16, after: () => { lines(c, L, [[-.03, -.3, .03, -.3], [-.03, .15, .03, .15]], .22); c.fillStyle = '#1a1a1a'; for (const x of [-.01, .01]) c.fillRect((x - .002) * L, -.415 * L, .004 * L, .03 * L); } });
     glass(c, L, () => { c.beginPath(); c.moveTo(-.02 * L, -.24 * L); c.lineTo(.02 * L, -.24 * L); c.lineTo(.022 * L, .02 * L); c.lineTo(-.022 * L, .02 * L); c.closePath(); }, () => { c.strokeStyle = 'rgba(40,42,36,.95)'; c.lineWidth = L * .005; c.beginPath(); for (let y = -.2; y < .02; y += .04) { c.moveTo(-.03 * L, y * L); c.lineTo(.03 * L, y * L); } c.stroke(); });
   },
+  // Dornier Do 17 Z: the 'flying pencil'; a slim body, two radial engines, twin fins at the ends of the tail
+  do17(c, L) {
+    const a = '#525a46', b = '#30372b', camo = () => splinter(c, L, 17, a, b);
+    const tip = .49, ch = f => .17 - .08 * f, le = f => -.07 + .03 * f, te = f => le(f) + ch(f);
+    const hw = profile([[-.43, .02], [-.4, .042], [-.3, .046], [-.15, .036], [.1, .028], [.3, .02], [.42, .014]]);
+    const ttip = .15, tle = f => .34, tte = f => .4;
+    finish(c, L, () => wingPath(c, L, ttip, tle, tte, { round: .3 }), camo, 'wing', { seed: 31 });
+    for (const s of [-1, 1]) finish(c, L, () => { c.beginPath(); c.ellipse(s * .15 * L, .37 * L, .013 * L, .055 * L, 0, 0, TAU); }, () => { c.fillStyle = shade(a, -.12); c.fillRect(-L, -L, L * 2, L * 2); }, 'body', { hw: .013, cx: s * .15, seed: 32 });
+    finish(c, L, () => wingPath(c, L, tip, le, te, { round: .6 }), camo, 'wing', {
+      seed: 33, le: () => { c.moveTo(-tip * L, le(1) * L); c.lineTo(0, le(0) * L); c.lineTo(tip * L, le(1) * L); },
+      te: () => { c.moveTo(-tip * L, te(1) * L); c.lineTo(0, te(0) * L); c.lineTo(tip * L, te(1) * L); },
+      after: () => { rootShadow(c, L, 0, -.08, .1, .036); for (const s of [-1, 1]) rootShadow(c, L, s * .16, -.07, .07, .03); cross(c, L, -.38, .0, .04); cross(c, L, .38, .0, .04); }
+    });
+    for (const s of [-1, 1]) {
+      lines(c, L, [[s * .25, te(.51) - .03, s * .46, te(.94) - .025], [s * .06, .0, s * .46, .01]], .26);
+      const nh = profile([[-.21, .03], [-.18, .034], [-.1, .032], [.02, .024], [.08, .008]]);
+      finish(c, L, () => bodyPath(c, L, s * .16, -.21, .08, nh), camo, 'body', { hw: .034, cx: s * .16, seed: 34 + s, after: () => { c.fillStyle = 'rgba(20,18,16,.7)'; c.beginPath(); c.ellipse(s * .16 * L, -.205 * L, .026 * L, .012 * L, 0, 0, TAU); c.fill(); } });
+      spinner(c, L, s * .16, -.215, .014, '#2e2a26');
+    }
+    finish(c, L, () => bodyPath(c, L, 0, -.43, .42, hw), camo, 'body', { hw: .046, seed: 36, after: () => { lines(c, L, [[-.03, -.12, .03, -.12], [-.025, .2, .025, .2]], .22); } });
+    glass(c, L, () => { c.beginPath(); c.moveTo(-.036 * L, -.3 * L); c.quadraticCurveTo(-.044 * L, -.42 * L, 0, -.435 * L); c.quadraticCurveTo(.044 * L, -.42 * L, .036 * L, -.3 * L); c.closePath(); },
+      () => { c.strokeStyle = 'rgba(40,42,36,.9)'; c.lineWidth = L * .004; c.beginPath(); for (const y of [-.4, -.36, -.33]) { c.moveTo(-.05 * L, y * L); c.lineTo(.05 * L, y * L); } c.moveTo(0, -.44 * L); c.lineTo(0, -.3 * L); c.stroke(); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-.016 * L, -.38 * L, .005 * L, .022 * L, .2, 0, TAU); c.fill(); });
+  },
+  // Junkers Ju 88 A: the fast bomber; round engine fronts, the faceted 'beetle's eye' nose, a single tall fin
+  ju88(c, L) {
+    const a = '#525a46', b = '#30372b', camo = () => splinter(c, L, 88, a, b);
+    const tip = .49, ch = f => .19 - .1 * f, le = f => -.08 + .04 * f * f, te = f => le(f) + ch(f);
+    const hw = profile([[-.37, .034], [-.33, .05], [-.2, .056], [.05, .046], [.25, .026], [.4, .012]]);
+    const ttip = .17, tch = f => .085 * Math.sqrt(Math.max(0, 1 - f * f)), tle = f => .345 - .3 * tch(f), tte = f => .345 + .7 * tch(f);
+    finish(c, L, () => wingPath(c, L, ttip, tle, tte, { round: 0 }), camo, 'wing', { seed: 41 });
+    finish(c, L, () => wingPath(c, L, tip, le, te, { round: .5 }), camo, 'wing', {
+      seed: 42, le: () => { for (let i = 0; i <= 40; i++) { const f = -1 + i / 20; c.lineTo(f * tip * L, le(Math.abs(f)) * L); } },
+      te: () => { for (let i = 0; i <= 40; i++) { const f = -1 + i / 20; c.lineTo(f * tip * L, te(Math.abs(f)) * L); } },
+      after: () => { rootShadow(c, L, 0, -.09, .11, .05); for (const s of [-1, 1]) rootShadow(c, L, s * .17, -.06, .08, .03); cross(c, L, -.37, le(.75) + ch(.75) * .45, .035); cross(c, L, .37, le(.75) + ch(.75) * .45, .035); }
+    });
+    for (const s of [-1, 1]) {
+      lines(c, L, [[s * .24, te(.49) - .03, s * .46, te(.94) - .02], [s * .06, le(.12) + .07, s * .46, le(.94) + .045]], .26);
+      const nh = profile([[-.24, .03], [-.21, .033], [-.14, .033], [.03, .028], [.1, .01]]);
+      finish(c, L, () => bodyPath(c, L, s * .17, -.24, .1, nh), camo, 'body', { hw: .033, cx: s * .17, seed: 43 + s, after: () => { c.strokeStyle = 'rgba(20,18,16,.75)'; c.lineWidth = L * .006; c.beginPath(); c.ellipse(s * .17 * L, -.235 * L, .028 * L, .01 * L, 0, 0, TAU); c.stroke(); exhaust(c, L, s * .17 + .026, -.17, -.04, .007); exhaust(c, L, s * .17 - .026, -.17, -.04, .007); } });
+      spinner(c, L, s * .17, -.245, .016, '#2e2a26');
+    }
+    finish(c, L, () => bodyPath(c, L, 0, -.37, .43, hw), camo, 'body', { hw: .056, seed: 45, after: () => { lines(c, L, [[-.045, -.05, .045, -.05], [-.04, .2, .04, .2]], .22); } });
+    c.fillStyle = shade(a, -.25); c.fillRect(-.007 * L, .33 * L, .014 * L, .1 * L);
+    // the faceted glass nose and the cockpit canopy behind it
+    glass(c, L, () => { c.beginPath(); c.moveTo(-.044 * L, -.26 * L); c.lineTo(-.04 * L, -.34 * L); c.lineTo(-.02 * L, -.375 * L); c.lineTo(.02 * L, -.375 * L); c.lineTo(.04 * L, -.34 * L); c.lineTo(.044 * L, -.26 * L); c.closePath(); },
+      () => { c.strokeStyle = 'rgba(40,42,36,.9)'; c.lineWidth = L * .004; c.beginPath(); for (const y of [-.35, -.32, -.29]) { c.moveTo(-.05 * L, y * L); c.lineTo(.05 * L, y * L); } for (const x of [-.02, 0, .02]) { c.moveTo(x * L, -.38 * L); c.lineTo(x * L, -.26 * L); } c.stroke(); });
+    glass(c, L, () => { c.beginPath(); c.ellipse(0, -.21 * L, .034 * L, .05 * L, 0, 0, TAU); }, () => { c.strokeStyle = 'rgba(40,42,36,.9)'; c.lineWidth = L * .004; c.beginPath(); c.moveTo(-.04 * L, -.21 * L); c.lineTo(.04 * L, -.21 * L); c.moveTo(0, -.26 * L); c.lineTo(0, -.16 * L); c.stroke(); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-.012 * L, -.23 * L, .005 * L, .018 * L, .2, 0, TAU); c.fill(); });
+  },
   // Heinkel He 111 H: long tapered wings, two engines, the fully glazed nose
   he111(c, L) {
     const a = '#525a46', b = '#30372b', camo = () => splinter(c, L, 111, a, b);

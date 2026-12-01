@@ -74,6 +74,8 @@ h2.sec { font: 600 13px 'Barlow Semi Condensed'; letter-spacing: .2em; text-tran
 .mission.play .num { border-color: var(--brass); color: var(--brass); background: rgba(220,176,78,.12); }
 .mission.play:active { background: rgba(220,176,78,.16); }
 .mission.soon { opacity: .5; }
+.mission.locked { opacity: .55; }
+.mission.locked .ms .ic { width: 16px; height: 16px; color: var(--ink3); }
 .ms .new { color: var(--brass) !important; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .ic.ok { color: var(--ok); width: 20px; height: 20px; }
 
@@ -200,11 +202,10 @@ body.touch #btnStrike { display: flex; }
 
 <div id="brief" class="screen" hidden>
   <div class="card">
-    <div class="kick">Battle of Britain · Mission 1</div>
-    <h2>The Big Raid</h2>
-    <div class="brief-meta"><span class="tag">15 SEPTEMBER 1940</span><span class="tag">BIGGIN HILL</span><span class="tag">THE CHANNEL TO LONDON</span></div>
-    <p>Radar has picked up a huge formation over the Channel. Bombers, with fighters above them, heading for London.</p>
-    <p>Leading them is a Condor, a four-engined giant. Meet them over the coast and stay with them all the way in. Every bomber you bring down is one less over the city.</p>
+    <div class="kick" id="briefKick"></div>
+    <h2 id="briefTitle"></h2>
+    <div class="brief-meta" id="briefTags"></div>
+    <div id="briefText"></div>
     <div class="pilot" id="briefPilot"></div>
     <div class="row2"><button class="btn ghost" id="btnBriefBack">Back</button><button class="btn" id="btnGo">Scramble</button></div>
     <div class="hint" id="ctrlHint"></div>
@@ -221,7 +222,7 @@ body.touch #btnStrike { display: flex; }
       <div><span>Enemy aircraft shot down</span><b id="resKills"></b></div>
       <div><span>Of the raid destroyed</span><b id="resAcc"></b></div>
       <div class="gold"><span id="resCoinsLbl">Coins</span><b id="resCoins">0</b></div>
-      <div class="gold" id="resBonusRow"><span>Bonus for aircraft brought home</span><b id="resBonus"></b></div>
+      <div class="gold" id="resBonusRow"><span id="resBonusLbl">Bonus for aircraft brought home</span><b id="resBonus"></b></div>
       <div class="gold"><span>Squadron fund</span><b id="resBank"></b></div>
     </div>
     <div class="row2"><button class="btn ghost" id="btnAgain">Fly again</button><button class="btn" id="btnHome">Back to base</button></div>
@@ -247,6 +248,7 @@ body.touch #btnStrike { display: flex; }
 /*ART*/
 /*PLANES*/
 /*TERRAIN*/
+/*MISSIONS*/
 /*GAME*/
 /*UI*/
 </script>
