@@ -110,6 +110,49 @@ const PLANES = {
     c.fillStyle = '#3a4234'; for (const s of [-1, 1]) { ell(c, s * L * .14, -L * .1, L * .025, L * .06); c.fill(); }
     c.fillStyle = '#1c1c1a'; ell(c, 0, -L * .42, L * .03, L * .03); c.fill();
   },
+  // Messerschmitt Bf 110: twin engines on the wings, long canopy, twin fins
+  bf110(c, L) {
+    const rnd = mulberry32(55);
+    const wing = c => { c.beginPath(); c.moveTo(-L * .49, L * .02); c.quadraticCurveTo(-L * .49, -L * .05, -L * .4, -L * .06); c.lineTo(-L * .06, -L * .1); c.lineTo(L * .06, -L * .1); c.lineTo(L * .4, -L * .06); c.quadraticCurveTo(L * .49, -L * .05, L * .49, L * .02); c.lineTo(L * .3, L * .06); c.lineTo(-L * .3, L * .06); c.closePath(); };
+    const tail = c => { c.beginPath(); c.rect(-L * .17, L * .36, L * .34, L * .06); };
+    const body = c => { c.beginPath(); c.moveTo(0, -L * .42); c.bezierCurveTo(L * .055, -L * .41, L * .05, L * .1, L * .02, L * .42); c.lineTo(-L * .02, L * .42); c.bezierCurveTo(-L * .05, L * .1, -L * .055, -L * .41, 0, -L * .42); c.closePath(); };
+    const COLS = ['#4a5548', '#6c7466', '#3c463b'];
+    skin(c, tail, '#5c6658', COLS, L, rnd, 6);
+    c.fillStyle = '#3a4238'; for (const s of [-1, 1]) { rr(c, s * L * .17 - L * .02, L * .33, L * .04, L * .12, L * .01); c.fill(); }
+    skin(c, wing, '#5c6658', COLS, L, rnd, 30);
+    balkenkreuz(c, -L * .4, -L * .01, L * .045); balkenkreuz(c, L * .4, -L * .01, L * .045);
+    for (const s of [-1, 1]) {
+      const nac = c => { c.beginPath(); c.ellipse(s * L * .19, -L * .08, L * .045, L * .14, 0, 0, TAU); };
+      skin(c, nac, '#5c6658', COLS, L, rnd, 4);
+      c.fillStyle = '#e8c23a'; ell(c, s * L * .19, -L * .21, L * .03, L * .02); c.fill();
+      c.fillStyle = '#1c1c1a'; ell(c, s * L * .19, -L * .225, L * .018, L * .018); c.fill();
+    }
+    skin(c, body, '#5c6658', COLS, L, rnd, 10);
+    canopy(c, 0, -L * .14, L * .03, L * .12);
+    c.fillStyle = '#1c1c1a'; for (const s of [-1, 1]) c.fillRect(s * L * .012 - L * .004, -L * .44, L * .008, L * .05);
+  },
+  // Focke-Wulf Fw 200 Condor: the giant. Four engines, long straight wings. Its guns are drawn by the game, so they can be shot off.
+  fw200(c, L) {
+    const rnd = mulberry32(66);
+    const wing = c => { c.beginPath(); c.moveTo(-L * .49, L * .03); c.quadraticCurveTo(-L * .5, -L * .02, -L * .44, -L * .03); c.lineTo(-L * .06, -L * .09); c.lineTo(L * .06, -L * .09); c.lineTo(L * .44, -L * .03); c.quadraticCurveTo(L * .5, -L * .02, L * .49, L * .03); c.lineTo(L * .2, L * .08); c.lineTo(-L * .2, L * .08); c.closePath(); };
+    const tail = c => { c.beginPath(); c.moveTo(-L * .16, L * .43); c.quadraticCurveTo(-L * .17, L * .38, -L * .1, L * .37); c.lineTo(L * .1, L * .37); c.quadraticCurveTo(L * .17, L * .38, L * .16, L * .43); c.closePath(); };
+    const body = c => { c.beginPath(); c.moveTo(0, -L * .44); c.bezierCurveTo(L * .055, -L * .43, L * .055, L * .1, L * .018, L * .46); c.lineTo(-L * .018, L * .46); c.bezierCurveTo(-L * .055, L * .1, -L * .055, -L * .43, 0, -L * .44); c.closePath(); };
+    const COLS = ['#323d30', '#4b5646'];
+    skin(c, tail, '#414c3d', COLS, L, rnd, 8);
+    skin(c, wing, '#414c3d', COLS, L, rnd, 60);
+    panelLines(c, L, []);
+    c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = L * .003; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * L * .06, L * .02); c.lineTo(s * L * .46, L * .0); c.stroke(); }
+    balkenkreuz(c, -L * .4, L * .0, L * .03); balkenkreuz(c, L * .4, L * .0, L * .03);
+    for (const x of [-.27, -.13, .13, .27]) {
+      const nac = c => { c.beginPath(); c.ellipse(x * L, -L * .07, L * .026, L * .085, 0, 0, TAU); };
+      skin(c, nac, '#414c3d', COLS, L, rnd, 3);
+      c.fillStyle = '#1c1c1a'; ell(c, x * L, -L * .155, L * .014, L * .014); c.fill();
+    }
+    skin(c, body, '#414c3d', COLS, L, rnd, 20);
+    c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = L * .003; for (let y = -.3; y < .4; y += .07) { c.beginPath(); c.moveTo(-L * .04, y * L); c.lineTo(L * .04, y * L); c.stroke(); }
+    canopy(c, 0, -L * .35, L * .022, L * .04);
+    balkenkreuz(c, 0, L * .3, L * .022);
+  },
   // Heinkel He 111: long tapered wings, two engines, glazed nose
   he111(c, L) {
     const rnd = mulberry32(44);
