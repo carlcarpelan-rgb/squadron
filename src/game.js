@@ -5,8 +5,12 @@ const W = 360, H = 640, GW_MAX = 1120;         // play area, and the widest grou
 const $ = id => document.getElementById(id);
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 const Save = {
-  d: { coins: 0, best: 0, missions: 0, mute: false },
-  load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem('squadron.v1') || '{}')); } catch (e) { /* fresh */ } },
+  d: { coins: 0, best: 0, missions: 0, mute: false, up: {}, pilot: 'ashby', done: {}, bests: {} },
+  load() {
+    try { Object.assign(this.d, JSON.parse(localStorage.getItem('squadron.v1') || '{}')); } catch (e) { /* fresh */ }
+    this.d.up = Object.assign({ armour: 0, engine: 0, guns: 0, rolls: 0, radio: 0, magnet: 0 }, this.d.up);
+    this.d.done = this.d.done || {}; this.d.bests = this.d.bests || {};
+  },
   put() { try { localStorage.setItem('squadron.v1', JSON.stringify(this.d)); } catch (e) { /* private mode */ } }
 };
 Save.load();
@@ -220,18 +224,24 @@ function layout() {
 }
 window.addEventListener('resize', layout);
 
+/* ---------- the plane as the hangar has left it ---------- */
+function loadout() {
+  const u = Save.d.up;
+  return { max: 4 + u.armour, speed: 230 * (1 + .07 * u.engine), gun: 1 + u.guns, rolls: 3 + u.rolls, strikes: 1 + u.radio, magnet: 80 * (1 + .25 * u.magnet) };
+}
+
 /* ---------- starting and ending ---------- */
 let groupId = 0;
 function startMission() {
   groupId = 0;
   RNG = mulberry32(1940);
   Object.assign(G, { friends: [], strike: null, balloons: [], balloonT: 0, mode: 'play', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, endT: 0, msg: { text: 'SCRAMBLE!', sub: '15 September 1940 · over the Channel', t: 0 } });
-  Object.assign(P, { wing: [], strikes: 1, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: 4, max: 4, gun: 1, rolls: 3, rollT: 0, inv: 1.5, fireT: 0, rocketT: 0, alive: true, bank: 0 });
+  const lo = loadout();
+  Object.assign(P, { wing: [], strikes: lo.strikes, lives: 3, speed: lo.speed, magnet: lo.magnet, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: lo.max, max: lo.max, gun: lo.gun, rolls: lo.rolls, rollT: 0, inv: 1.5, fireT: 0, rocketT: 0, alive: true, bank: 0, enter: 0 });
   G.clouds = []; G.hiClouds = [];
   for (let i = 0; i < 6; i++) G.clouds.push(newCloud(rnd(-100, H), false));
   for (let i = 0; i < 3; i++) G.hiClouds.push(newCloud(rnd(-300, H), true));
-  ['brief', 'result', 'pauseO', 'title'].forEach(id => $(id).hidden = true);
-  $('hud').hidden = false;
+  UI.hideAll(); $('hud').hidden = false;
   Snd.init(); Snd.engine(true); Snd.radio(); 
 }
 function newCloud(y, hi) { return { x: rnd(-60, W + 60), y, w: rnd(140, 260) * (hi ? 1.3 : 1), h: rnd(80, 130) * (hi ? 1.3 : 1), seed: (RNG() * 9) | 0, sp: hi ? rnd(1.6, 2.2) : rnd(.55, .8) }; }
@@ -239,22 +249,13 @@ function endMission(won) {
   if (G.mode !== 'play') return;
   G.mode = won ? 'won' : 'lost'; G.endT = 0;
   Snd.engine(false); Music.stop();
-  const bonus = won ? 50 + P.hp * 15 : 0;
-  G.coinsRun += bonus;
-  Save.d.coins += G.coinsRun; Save.d.best = Math.max(Save.d.best, G.score); if (won) Save.d.missions++; Save.put();
-  setTimeout(() => showResult(won, bonus), won ? 2600 : 1800);
-}
-function showResult(won, bonus) {
-  $('hud').hidden = true;
-  $('resKick').textContent = won ? 'Mission accomplished' : 'Shot down';
-  $('resTitle').textContent = won ? 'The raid is broken' : 'Bail out!';
-  $('resBody').textContent = won ? 'The Condor is down and the bombers have turned for home. London is safe tonight.' : 'You made it out of the cockpit. Your plane did not. The raid flies on.';
-  $('resScore').textContent = G.score.toLocaleString('en');
-  $('resKills').textContent = G.kills;
-  $('resAcc').textContent = G.shots ? Math.round(G.hits / G.shots * 100) + '%' : '-';
-  $('resCoins').textContent = '+' + G.coinsRun + (bonus ? ' (incl. ' + bonus + ' bonus)' : '');
-  $('resBank').textContent = Save.d.coins.toLocaleString('en');
-  $('result').hidden = false;
+  const bonus = won ? 50 + P.lives * 25 + P.hp * 10 : 0, earned = won ? G.coinsRun + bonus : 0;
+  const R = { won, bonus, earned, collected: G.coinsRun, score: G.score, kills: G.kills, acc: G.shots ? Math.round(G.hits / G.shots * 100) : 0, best: false };
+  Save.d.coins += earned;
+  if (won) { Save.d.done.m1 = true; Save.d.missions++; }
+  if (G.score > (Save.d.bests.m1 || 0)) { Save.d.bests.m1 = G.score; R.best = true; }
+  Save.d.best = Math.max(Save.d.best, G.score); Save.put();
+  G.endWait = won ? 2.6 : 1.8; G.result = R; // shown when the end has played out, in game time
 }
 
 /* ---------- spawning ---------- */
@@ -426,9 +427,11 @@ function update(dt) {
     }
   }
   G.fx = G.fx.filter(f => f.t < f.life);
+  if (G.result && G.endWait > 0 && (G.endWait -= dt) <= 0) { const R = G.result; G.result = null; $('hud').hidden = true; UI.result(R); }
 }
 function updatePlayer(dt) {
-  const sp = 230;
+  if (P.enter > 0) { P.enter -= dt; P.y += (H - 110 - P.y) * Math.min(1, dt * 4); if (P.enter > 0) return; }
+  const sp = P.speed;
   const mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   const my = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
   const ox = P.x, oy = P.y;
@@ -513,7 +516,17 @@ function hurtPlayer(n) {
   P.hp -= n; P.inv = 1.4; G.shake = .55; G.flash = .7; Snd.hurt();
   for (let i = 0; i < 12; i++) G.fx.push({ k: 'spark', x: P.x, y: P.y, vx: rnd(-160, 160), vy: rnd(-160, 160), t: 0, life: .4, r: 2, drag: 3 });
   if (P.hp === 1) Snd.alarm();
-  if (P.hp <= 0) { P.alive = false; explode(P.x, P.y, 1.4); endMission(false); }
+  if (P.hp <= 0) {
+    explode(P.x, P.y, 1.4);
+    G.fx.push({ k: 'wreck', type: 'spitfire', x: P.x, y: P.y, vx: P.vx * .3, vy: 30, rot: 0, spin: 3, size: 56, t: 0, life: 1.5, drag: .8, ground: true });
+    P.lives--;
+    if (P.lives <= 0) { P.alive = false; endMission(false); return; }
+    // a fresh aircraft comes up from behind, one gun step down, its wingmen gone
+    P.gun = Math.max(1, P.gun - 1); P.wing = []; P.hp = P.max; P.inv = 3; P.rollT = 0; P.enter = 1;
+    P.x = W / 2; P.y = H + 60;
+    G.eb = G.eb.filter(b => Math.hypot(b.x - W / 2, b.y - (H - 110)) > 160);
+    G.msg = { text: P.lives === 1 ? 'LAST AIRCRAFT' : P.lives + ' AIRCRAFT LEFT', sub: '', t: .8 };
+  }
 }
 function shoot(x, y, a, speed) { G.eb.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 4 }); }
 function fireAt(e, speed, spread, n) {
@@ -670,8 +683,8 @@ function updateItems(dt, playing) {
   for (const it of G.items) {
     it.t += dt;
     const d = Math.hypot(P.x - it.x, P.y - it.y);
-    if (playing && d < 80) { // close by: it flies straight into the plane, faster the nearer it gets
-      const sp = (300 + (80 - d) * 6) * dt, m = Math.min(d, sp) / Math.max(d, .001);
+    if (playing && d < P.magnet) { // close by: it flies straight into the plane, faster the nearer it gets
+      const sp = (300 + (P.magnet - d) * 6) * dt, m = Math.min(d, sp) / Math.max(d, .001);
       it.x += (P.x - it.x) * m; it.y += (P.y - it.y) * m; it.vx = 0; it.vy = 0;
     } else { it.vx *= 1 - 2 * dt; it.vy += ((it.k === 'coin' ? 60 : 45) - it.vy) * 2 * dt; it.x += it.vx * dt; it.y += it.vy * dt; }
     if (playing && Math.hypot(P.x - it.x, P.y - it.y) < 24) {
@@ -838,6 +851,7 @@ function render() {
     }
     drawPlane(e.type, e.x, e.y, e.size, e.rot, 0, 1, e.type === 'he111' ? 1.2 : 1, e.flash);
   }
+  if (G.mode === 'title') for (const [fx, fy] of [[0, 0], [-46, 34], [46, 34]]) drawPlane('spitfire', W / 2 + fx + Math.sin(G.t * .7 + fx) * 4, H * .74 + fy + Math.sin(G.t * .9 + fy) * 3, 56, 0, Math.sin(G.t * .5 + fx) * .12, 1, 1.6, 0);
   if (G.mode !== 'title') for (const w of P.wing) drawPlane('spitfire', w.x, w.y, 42, 0, P.bank, w.inv > 0 && Math.floor(G.t * 16) % 2 ? .45 : 1, 1.4, w.flash);
   for (const f of G.friends) drawPlane('spitfire', f.x, f.y, 50, 0, 0, 1, 1.8, 0);
   if (P.alive && G.mode !== 'title') {
@@ -912,14 +926,15 @@ function hudTower(x, y, k) { // a small Big Ben: where the route ends
   cx.fillStyle = '#2a2a2a'; cx.beginPath(); cx.arc(0, -15, 1.7, 0, TAU); cx.fill(); cx.fillStyle = '#e8d9b0'; cx.beginPath(); cx.arc(0, -15, 1.1, 0, TAU); cx.fill();
   cx.restore();
 }
-function hudPlane(x, y, k) { // a little plane: one call to the squadron
-  cx.save(); cx.translate(x, y); cx.scale(k, k); cx.fillStyle = '#d9b3ff';
+function hudPlane(x, y, k, col) { // a little plane: a call to the squadron, or a life
+  cx.save(); cx.translate(x, y); cx.scale(k, k); cx.fillStyle = col || '#d9b3ff';
   cx.beginPath(); cx.ellipse(0, 0, 1.6, 7, 0, 0, TAU); cx.fill(); cx.beginPath(); cx.ellipse(0, -1, 8, 2.2, 0, 0, TAU); cx.fill(); cx.fillRect(-3.4, 4.6, 6.8, 1.8);
   cx.restore();
 }
 function hud(k) {
   cx.textBaseline = 'top'; cx.textAlign = 'left';
-  cx.fillStyle = 'rgba(0,0,0,.45)'; rr(cx, 8 * k, 8 * k, 130 * k, 40 * k, 8 * k); cx.fill();
+  cx.fillStyle = 'rgba(0,0,0,.45)'; rr(cx, 8 * k, 8 * k, 130 * k, 56 * k, 8 * k); cx.fill();
+  for (let i = 0; i < P.lives; i++) hudPlane((22 + i * 20) * k, 52 * k, k, '#efe6cf');
   cx.fillStyle = '#fff'; cx.font = (18 * k) + 'px "Saira Stencil One", sans-serif'; cx.fillText(G.score.toLocaleString('en'), 16 * k, 12 * k);
   cx.fillStyle = '#f5c542'; cx.font = '700 ' + (13 * k) + 'px "Barlow Semi Condensed", sans-serif'; cx.fillText('● ' + G.coinsRun, 16 * k, 32 * k);
   // firepower: one pip per step
@@ -967,7 +982,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB' || e.code === 'KeyZ' || e.code === 'KeyC') strike();
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   if (e.code === 'KeyM') { Snd.init(); Snd.mute(!Save.d.mute); muteIcon(); }
-  if ((e.code === 'Enter' || e.code === 'Space') && G.mode === 'brief') startMission();
+  UI.key(e);
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (G.mode === 'play') togglePause(); });
@@ -991,28 +1006,16 @@ function togglePause() {
 }
 function muteIcon() { $('btnMute').classList.toggle('off', Save.d.mute); }
 
-/* ---------- screens ---------- */
-function showTitle() {
-  G.mode = 'title'; ['brief', 'result', 'pauseO', 'hud'].forEach(id => $(id).hidden = true); $('title').hidden = false;
-  $('titleCoins').textContent = Save.d.coins ? '● ' + Save.d.coins.toLocaleString('en') + ' coins in the squadron fund' : '';
-}
-function showBrief() { G.mode = 'brief'; Music.stop(); ['title', 'result', 'pauseO', 'hud'].forEach(id => $(id).hidden = true); $('brief').hidden = false; Snd.init(); }
-$('btnPlay').addEventListener('click', showBrief);
-$('btnGo').addEventListener('click', startMission);
-$('btnAgain').addEventListener('click', showBrief);
-$('btnMenu').addEventListener('click', showTitle);
 $('btnPause').addEventListener('click', togglePause);
 $('btnResume').addEventListener('click', togglePause);
-$('btnQuit').addEventListener('click', () => { Snd.engine(false); Music.stop(); showTitle(); });
+$('btnQuit').addEventListener('click', () => { Snd.engine(false); G.mode = 'title'; UI.base(); });
 $('btnMute').addEventListener('click', () => { Snd.init(); Snd.mute(!Save.d.mute); muteIcon(); });
 $('btnRoll').addEventListener('pointerdown', e => { e.stopPropagation(); roll(); });
 $('btnStrike').addEventListener('pointerdown', e => { e.stopPropagation(); strike(); });
 if (IS_TOUCH) document.body.classList.add('touch');
-$('ctrlHint').textContent = IS_TOUCH ? 'Drag anywhere to fly · double tap or ⟳ to roll · ✈ calls in the squadron' : 'Arrows or WASD to fly · Space to roll · B calls in the squadron · P pause · M sound';
 
 layout(); muteIcon();
 for (let i = 0; i < 6; i++) G.clouds.push(newCloud(rnd(-100, H), false));
 for (let i = 0; i < 3; i++) G.hiClouds.push(newCloud(rnd(-300, H), true));
-showTitle();
-requestAnimationFrame(frame);
-window.__sq = { V, prepaint, chunk, strike, addWingmen, G, P, update, render, startMission, showBrief, roll, Save, spawnWave, set god(v) { window.__god = v; } };
+// the screens (ui.js) start the game: UI.init() and the first frame
+window.__sq = { V, prepaint, chunk, strike, addWingmen, G, P, update, render, startMission, roll, loadout, Save, spawnWave, set god(v) { window.__god = v; } };
