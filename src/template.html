@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Squadron</title>
+<style>
+/*FONTS*/
+:root { --ink: #fff3d6; --gold: #ffd166; --red: #c8372d; --panel: rgba(20, 24, 22, .86); --line: rgba(255, 243, 214, .18); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #0d1114; overflow: hidden; color: var(--ink); font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 500; user-select: none; -webkit-user-select: none; touch-action: none; }
+canvas { position: fixed; inset: 0; display: block; touch-action: none; }
+[hidden] { display: none !important; }
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 5; }
+.card { width: min(400px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px 22px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); backdrop-filter: blur(3px); }
+.kick { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 12px; color: var(--gold); }
+h1, h2 { font-family: 'Saira Stencil One', sans-serif; font-weight: 400; margin: 4px 0 10px; line-height: 1; }
+h1 { font-size: 58px; letter-spacing: .02em; text-shadow: 0 3px 0 rgba(0,0,0,.4); }
+h2 { font-size: 34px; }
+p { margin: 0 0 12px; line-height: 1.38; font-size: 16px; color: rgba(255,243,214,.88); }
+.btn { display: block; width: 100%; padding: 14px; margin-top: 10px; font: 700 18px 'Barlow Semi Condensed', sans-serif; letter-spacing: .06em; text-transform: uppercase; border: 0; border-radius: 10px; background: var(--gold); color: #2a1d05; cursor: pointer; box-shadow: 0 3px 0 #a8801f; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #a8801f; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+.title-card { text-align: center; background: transparent; border: 0; box-shadow: none; backdrop-filter: none; }
+.title-card h1 { font-size: 72px; }
+.title-card .sub { font-size: 17px; margin-bottom: 26px; }
+.coins { color: var(--gold); font-weight: 700; margin-top: 12px; min-height: 20px; }
+.hint { font-size: 13px; color: rgba(255,243,214,.6); margin-top: 14px; text-align: center; }
+.brief-meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 14px; }
+.tag { font-size: 12px; font-weight: 700; letter-spacing: .06em; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,.08); border: 1px solid var(--line); }
+.pilot { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin: 4px 0 6px; background: rgba(255,255,255,.04); }
+.pilot b { display: block; font-size: 16px; }
+.pilot span { font-size: 13px; color: rgba(255,243,214,.7); }
+.pilot .roundel { width: 34px; height: 34px; border-radius: 50%; flex: none; background: radial-gradient(circle, #c8372d 0 32%, #f2efe4 33% 55%, #233f7a 56%); }
+.stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 10px 0 6px; font-size: 16px; }
+.stats div:nth-child(even) { text-align: right; font-weight: 700; }
+.stats .gold { color: var(--gold); }
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+.hbtn { pointer-events: auto; position: fixed; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.45); color: var(--ink); font: 700 18px sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+#btnPause { top: calc(10px + env(safe-area-inset-top)); right: 10px; }
+#btnMute { top: calc(10px + env(safe-area-inset-top)); right: 56px; }
+#btnMute.off { opacity: .5; text-decoration: line-through; }
+#btnRoll { display: none; width: 64px; height: 64px; border-radius: 50%; right: 14px; bottom: calc(46px + env(safe-area-inset-bottom)); font-size: 30px; background: rgba(40,80,130,.55); border-color: rgba(159,210,255,.5); }
+body.touch #btnRoll { display: flex; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title" class="screen" hidden>
+  <div class="card title-card">
+    <div class="kick">1940 · Royal Air Force</div>
+    <h1>SQUADRON</h1>
+    <p class="sub">Take to the sky. Break the raids.</p>
+    <button class="btn" id="btnPlay">Fly</button>
+    <div class="coins" id="titleCoins"></div>
+  </div>
+</div>
+
+<div id="brief" class="screen" hidden>
+  <div class="card">
+    <div class="kick">Mission 1 · Battle of Britain</div>
+    <h2>The big raid</h2>
+    <div class="brief-meta"><span class="tag">15 SEPTEMBER 1940</span><span class="tag">BIGGIN HILL</span><span class="tag">THAMES ESTUARY</span></div>
+    <p>Radar has picked up a huge formation over the Channel. Bombers, with fighters above them, heading for London.</p>
+    <p>Get up there and meet them over the coast. Every bomber you bring down is one less over the city.</p>
+    <div class="pilot"><div class="roundel"></div><div><b>Flt Lt. Tom Ashby · Spitfire Mk I</b><span>All-rounder. Quick, steady, eight machine guns.</span></div></div>
+    <button class="btn" id="btnGo">Scramble</button>
+    <div class="hint" id="ctrlHint"></div>
+  </div>
+</div>
+
+<div id="result" class="screen" hidden>
+  <div class="card">
+    <div class="kick" id="resKick"></div>
+    <h2 id="resTitle"></h2>
+    <p id="resBody"></p>
+    <div class="stats">
+      <div>Score</div><div id="resScore"></div>
+      <div>Enemy aircraft down</div><div id="resKills"></div>
+      <div>Hit rate</div><div id="resAcc"></div>
+      <div>Coins earned</div><div class="gold" id="resCoins"></div>
+      <div>Squadron fund</div><div class="gold" id="resBank"></div>
+    </div>
+    <button class="btn" id="btnAgain">Fly again</button>
+    <button class="btn ghost" id="btnMenu">Back to base</button>
+  </div>
+</div>
+
+<div id="pauseO" class="screen" hidden>
+  <div class="card" style="text-align:center">
+    <h2>Paused</h2>
+    <button class="btn" id="btnResume">Resume</button>
+    <button class="btn ghost" id="btnQuit">Abort mission</button>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <button class="hbtn" id="btnPause" aria-label="Pause">II</button>
+  <button class="hbtn" id="btnMute" aria-label="Sound">♪</button>
+  <button class="hbtn" id="btnRoll" aria-label="Roll">⟳</button>
+</div>
+
+<script>
+/*ART*/
+/*GAME*/
+</script>
+</body>
+</html>
