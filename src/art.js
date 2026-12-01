@@ -6,8 +6,10 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; }
-function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = n >> 8 & 255, b = n & 255;
+function shade(col, f) { // lighter (f > 0) or darker (f < 0); takes #rrggbb or rgb(...)
+  let r, g, b;
+  if (col[0] === '#') { const n = parseInt(col.slice(1), 16); r = n >> 16; g = n >> 8 & 255; b = n & 255; }
+  else { const m = col.match(/\d+(\.\d+)?/g).map(Number); r = m[0]; g = m[1]; b = m[2]; }
   if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
   return 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ')';
 }
@@ -191,117 +193,6 @@ function planeSprite(type, px) {
   const sh = mkCanvas(px, px), s2 = sh.getContext('2d');
   s2.drawImage(cv, 0, 0); s2.globalCompositeOperation = 'source-in'; s2.fillStyle = '#000'; s2.fillRect(0, 0, px, px);
   return (spriteCache[k] = { img: cv, shadow: sh });
-}
-
-/* ---------- the ground: painted in tall strips, one per part of the route ---------- */
-// kind: sea, coast, fields, town, river, city
-function paintGround(c, W, H, kind, seed, k) {
-  const rnd = mulberry32(seed);
-  const R = (a, b) => a + rnd() * (b - a);
-  const sea = (y0, y1) => {
-    c.fillStyle = '#28596a'; c.fillRect(0, y0, W, y1 - y0);
-    c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1.2 * k;
-    for (let i = 0; i < 70 * (y1 - y0) / H; i++) { const x = R(0, W), y = R(y0, y1), w = R(6, 16) * k; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 2 * k, x + w, y); c.stroke(); }
-    c.fillStyle = 'rgba(0,0,0,.06)'; for (let i = 0; i < 18; i++) { ell(c, R(0, W), R(y0, y1), R(30, 90) * k, R(10, 30) * k); c.fill(); }
-  };
-  const fields = (y0, y1, town) => {
-    c.fillStyle = '#5f7a3c'; c.fillRect(0, y0, W, y1 - y0);
-    const greens = ['#6b8a42', '#5a7637', '#7d9a4e', '#8fa35a', '#a9a35a', '#c2b26a', '#6f8040', '#53703a'];
-    // a patchwork of fields with hedges
-    let y = y0 - R(0, 40) * k;
-    while (y < y1) {
-      const rh = R(40, 90) * k; let x = -R(0, 30) * k;
-      while (x < W) {
-        const fw = R(40, 110) * k, sk = R(-8, 8) * k;
-        c.fillStyle = greens[(rnd() * greens.length) | 0];
-        c.beginPath(); c.moveTo(x, y); c.lineTo(x + fw, y + sk); c.lineTo(x + fw + sk, y + rh); c.lineTo(x + sk, y + rh + sk * .5); c.closePath(); c.fill();
-        // furrows in some fields
-        if (rnd() < .4) { c.strokeStyle = 'rgba(0,0,0,.07)'; c.lineWidth = 1 * k; for (let f = 4 * k; f < fw; f += 5 * k) { c.beginPath(); c.moveTo(x + f, y + 2 * k); c.lineTo(x + f + sk, y + rh - 2 * k); c.stroke(); } }
-        c.strokeStyle = '#3d5426'; c.lineWidth = 2.2 * k; c.stroke();
-        x += fw;
-      }
-      y += rh;
-    }
-    // trees along hedges and in small woods
-    for (let i = 0; i < 26; i++) {
-      const wx = R(0, W), wy = R(y0, y1), n = rnd() < .2 ? 14 : 3;
-      for (let j = 0; j < n; j++) { const tx = wx + R(-24, 24) * k * (n > 3), ty = wy + R(-18, 18) * k * (n > 3), r = R(3.5, 6) * k; c.fillStyle = 'rgba(0,0,0,.25)'; ell(c, tx + 2 * k, ty + 3 * k, r, r * .8); c.fill(); c.fillStyle = rnd() < .5 ? '#2f4a22' : '#3b5a28'; ell(c, tx, ty, r, r); c.fill(); }
-    }
-    // a lane winding through
-    c.strokeStyle = '#b8a67a'; c.lineWidth = 3 * k; c.beginPath();
-    let lx = R(W * .2, W * .8); c.moveTo(lx, y0);
-    for (let yy = y0; yy <= y1; yy += 40 * k) { lx = clamp(lx + R(-30, 30) * k, 10 * k, W - 10 * k); c.lineTo(lx, yy); }
-    c.stroke();
-    if (town) for (let i = 0; i < town; i++) village(R(30, W - 30) * 1, R(y0 + 40 * k, y1 - 40 * k));
-  };
-  const house = (x, y, w, h, roof) => {
-    c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x + 2 * k, y + 2 * k, w, h);
-    c.fillStyle = roof; c.fillRect(x, y, w, h);
-    c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x, y, w, h / 2);
-    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = .8 * k; c.strokeRect(x, y, w, h);
-  };
-  const village = (x, y) => {
-    const roofs = ['#8e3b2c', '#7a4a3a', '#5e5550', '#9a5a40'];
-    c.fillStyle = '#9c8f6a'; c.fillRect(x - 30 * k, y - 1.5 * k, 60 * k, 3 * k); c.fillRect(x - 1.5 * k, y - 26 * k, 3 * k, 52 * k);
-    for (let i = 0; i < 12; i++) { const hx = x + R(-28, 24) * k, hy = y + R(-24, 20) * k; house(hx, hy, R(5, 9) * k, R(5, 8) * k, roofs[(rnd() * roofs.length) | 0]); }
-    // a church
-    house(x + 6 * k, y + 6 * k, 6 * k, 16 * k, '#6d6a66'); house(x + 5 * k, y + 20 * k, 8 * k, 6 * k, '#6d6a66');
-  };
-  const city = (y0, y1) => {
-    // street grid with blocks of terraced houses, the odd park and larger building
-    c.fillStyle = '#6e685e'; c.fillRect(0, y0, W, y1 - y0);
-    const roofs = ['#7d6e62', '#8a5a48', '#6b6560', '#9a8c7a', '#74584a', '#857a6c'];
-    let y = y0 - R(0, 30) * k;
-    while (y < y1) {
-      const bh = R(46, 70) * k; let x = -R(0, 40) * k;
-      while (x < W) {
-        const bw = R(50, 96) * k, gx = x + 4 * k, gy = y + 4 * k, gw = bw - 8 * k, gh = bh - 8 * k, r = rnd();
-        if (r < .1) { // a park
-          c.fillStyle = '#56713f'; c.fillRect(gx, gy, gw, gh);
-          for (let i = 0; i < 6; i++) { c.fillStyle = '#3b5a28'; ell(c, gx + R(4, gw / k - 4) * k, gy + R(4, gh / k - 4) * k, 4 * k, 4 * k); c.fill(); }
-        } else if (r < .2) { // a big building: warehouse, station or office
-          c.fillStyle = '#5a554e'; c.fillRect(gx, gy, gw, gh);
-          house(gx + 3 * k, gy + 3 * k, gw - 6 * k, gh - 6 * k, rnd() < .5 ? '#6f6a64' : '#7c6a58');
-          c.strokeStyle = 'rgba(0,0,0,.18)'; c.lineWidth = 1 * k; for (let f = gx + 8 * k; f < gx + gw - 6 * k; f += 8 * k) { c.beginPath(); c.moveTo(f, gy + 4 * k); c.lineTo(f, gy + gh - 4 * k); c.stroke(); }
-        } else { // two terraces back to back, with yards between
-          c.fillStyle = '#7f7868'; c.fillRect(gx, gy, gw, gh);
-          const th = Math.min(13 * k, gh * .32), col = roofs[(rnd() * roofs.length) | 0];
-          house(gx, gy, gw, th, col); house(gx, gy + gh - th, gw, th, roofs[(rnd() * roofs.length) | 0]);
-          c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = .8 * k;
-          for (let f = gx + 6 * k; f < gx + gw; f += 6 * k) { c.beginPath(); c.moveTo(f, gy); c.lineTo(f, gy + th); c.moveTo(f, gy + gh - th); c.lineTo(f, gy + gh); c.stroke(); }
-          if (rnd() < .5) { c.fillStyle = '#5d7445'; c.fillRect(gx + 4 * k, gy + th + 3 * k, gw - 8 * k, gh - th * 2 - 6 * k); }
-        }
-        x += bw;
-      }
-      y += bh;
-    }
-    // bomb damage from earlier raids: dark scorched patches
-    for (let i = 0; i < 5; i++) { const fx = R(0, W), fy = R(y0, y1); const g = c.createRadialGradient(fx, fy, 0, fx, fy, R(14, 26) * k); g.addColorStop(0, 'rgba(30,20,15,.65)'); g.addColorStop(1, 'rgba(30,20,15,0)'); c.fillStyle = g; c.fillRect(fx - 30 * k, fy - 30 * k, 60 * k, 60 * k); }
-  };
-  const river = (y0, y1, wide) => {
-    c.strokeStyle = '#2b5866'; c.lineWidth = wide * k; c.lineCap = 'round'; c.beginPath();
-    let rx = R(W * .3, W * .7); c.moveTo(rx, y0);
-    for (let yy = y0; yy <= y1 + 40 * k; yy += 50 * k) { rx = clamp(rx + R(-50, 50) * k, 40 * k, W - 40 * k); c.lineTo(rx, yy); }
-    c.stroke(); c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = wide * k * .3; c.stroke(); c.lineCap = 'butt';
-  };
-  if (kind === 'sea') sea(0, H);
-  else if (kind === 'coast') {
-    // fields above, the white cliffs, the Channel below (we fly up, from the sea towards land)
-    const cy = H * .55;
-    fields(0, cy, 1);
-    sea(cy, H);
-    c.fillStyle = '#e9e6dc'; c.beginPath(); c.moveTo(0, cy - 6 * k);
-    for (let x = 0; x <= W; x += 12 * k) c.lineTo(x, cy + R(-4, 8) * k);
-    c.lineTo(W, cy + 26 * k); for (let x = W; x >= 0; x -= 12 * k) c.lineTo(x, cy + 18 * k + R(-3, 6) * k); c.closePath(); c.fill();
-    c.fillStyle = 'rgba(0,0,0,.15)'; c.fillRect(0, cy + 16 * k, W, 4 * k);
-    c.fillStyle = 'rgba(255,255,255,.4)'; for (let x = 0; x < W; x += 6 * k) c.fillRect(x, cy + 26 * k + R(0, 4) * k, 4 * k, 1.5 * k); // surf
-  }
-  else if (kind === 'fields') fields(0, H, 0);
-  else if (kind === 'town') fields(0, H, 3);
-  else if (kind === 'river') { fields(0, H, 1); river(0, H, 26); }
-  else if (kind === 'suburb') { fields(0, H, 0); city(0, H * .42); for (let i = 0; i < 4; i++) village(R(30, W - 30), R(H * .5, H - 40 * k)); }
-  else if (kind === 'city') { city(0, H); river(0, H, 34); }
-  if (kind !== 'sea') { c.fillStyle = kind === 'city' ? '#5a554d' : '#3d5426'; c.fillRect(0, 0, W, 7 * k); c.fillStyle = kind === 'city' ? '#77716a' : '#b8a67a'; c.fillRect(0, 1.5 * k, W, 4 * k); }
 }
 
 /* ---------- clouds: soft puffs, cached in a few shapes ---------- */

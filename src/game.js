@@ -1,7 +1,7 @@
 /* ===================== Squadron: the game =====================
    A vertical scrolling air combat game. The play area is 360 x 640 units, scaled to fit the screen.
    Mission 1: Battle of Britain. Intercept a raid over the Channel before it reaches London. */
-const W = 360, H = 640, GW = 760;             // play area, and the width of the ground we paint (wider, for wide screens)
+const W = 360, H = 640, GW_MAX = 760;         // play area, and the widest ground we paint (for wide screens)
 const $ = id => document.getElementById(id);
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 const Save = {
@@ -164,7 +164,8 @@ const Music = {
 
 /* ---------- the mission ---------- */
 // the route below us: each 640-unit strip of ground, in the order we fly over them
-const ROUTE = ['sea', 'sea', 'coast', 'fields', 'town', 'fields', 'river', 'town', 'suburb', 'city', 'city', 'city', 'city', 'city', 'city', 'city'];
+const ROUTE = ['sea', 'sea', 'coast', 'fields', 'village', 'fields', 'town', 'fields', 'suburb', 'london', 'westminster', 'stpauls', 'london', 'towerbridge', 'docks', 'london', 'london', 'docks', 'london'];
+const LONDON_FROM = ROUTE.indexOf('suburb');
 const SCROLL = 50; // units per second
 // enemy waves: [seconds, pattern, plane, count, options]. red: shoot down the whole formation for better guns
 const WAVES = [
@@ -200,7 +201,7 @@ const TYPES = {
 };
 const GUN_MAX = 6;
 
-const G = { mode: 'title', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], clouds: [], hiClouds: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, msg: null, endT: 0 };
+const G = { balloons: [], balloonT: 0, mode: 'title', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], clouds: [], hiClouds: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, msg: null, endT: 0 };
 const P = { x: W / 2, y: H - 110, vx: 0, vy: 0, hp: 4, max: 4, gun: 1, rolls: 3, rollT: 0, inv: 0, fireT: 0, rocketT: 0, alive: true, bank: 0 };
 const V = { cw: 1, ch: 1, dpr: 1, s: 1, ox: 0, oy: 0, chunks: {} };
 const cv = $('game'), cx = cv.getContext('2d');
@@ -214,7 +215,8 @@ function layout() {
   cv.style.width = V.cw + 'px'; cv.style.height = V.ch + 'px';
   V.s = Math.min(V.ch / H, V.cw / W);
   V.ox = (V.cw - W * V.s) / 2; V.oy = (V.ch - H * V.s) / 2;
-  V.chunks = {}; V.vig = null;
+  V.gw = clamp(Math.ceil(V.cw / V.s) + 6, W + 20, GW_MAX); // paint only as wide as can be seen
+  V.chunks = {}; V.fires = {}; V.vig = null;
 }
 window.addEventListener('resize', layout);
 
@@ -223,14 +225,14 @@ let groupId = 0;
 function startMission() {
   groupId = 0;
   RNG = mulberry32(1940);
-  Object.assign(G, { mode: 'play', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, endT: 0, msg: { text: 'SCRAMBLE!', sub: '15 September 1940 · over the Channel', t: 0 } });
+  Object.assign(G, { balloons: [], balloonT: 0, mode: 'play', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, endT: 0, msg: { text: 'SCRAMBLE!', sub: '15 September 1940 · over the Channel', t: 0 } });
   Object.assign(P, { x: W / 2, y: H - 110, vx: 0, vy: 0, hp: 4, max: 4, gun: 1, rolls: 3, rollT: 0, inv: 1.5, fireT: 0, rocketT: 0, alive: true, bank: 0 });
   G.clouds = []; G.hiClouds = [];
   for (let i = 0; i < 6; i++) G.clouds.push(newCloud(rnd(-100, H), false));
   for (let i = 0; i < 3; i++) G.hiClouds.push(newCloud(rnd(-300, H), true));
   ['brief', 'result', 'pauseO', 'title'].forEach(id => $(id).hidden = true);
   $('hud').hidden = false;
-  Snd.init(); Snd.engine(true); Snd.radio(); Music.stop(); Music.start('march');
+  Snd.init(); Snd.engine(true); Snd.radio(); 
 }
 function newCloud(y, hi) { return { x: rnd(-60, W + 60), y, w: rnd(140, 260) * (hi ? 1.3 : 1), h: rnd(80, 130) * (hi ? 1.3 : 1), seed: (RNG() * 9) | 0, sp: hi ? rnd(1.6, 2.2) : rnd(.55, .8) }; }
 function endMission(won) {
@@ -298,7 +300,7 @@ function spawnBoss() {
   B.engines = [-.27, -.13, .13, .27].map(x => ({ x, fire: 0 }));
   B.total = B.parts.reduce((a, p) => a + p.max, 0);
   G.msg = { text: 'THE CONDOR', sub: 'Four engines. Leading the raid.', t: 0 };
-  Snd.siren(); Snd.radio(); Music.set('boss');
+  Snd.siren(); Snd.radio(); 
 }
 // world position of a point on the boss
 const bossPt = (B, lx, ly) => [B.x - lx * B.S, B.y - ly * B.S];
@@ -401,13 +403,14 @@ function update(dt) {
   if (G.msg) { G.msg.t += dt; if (G.msg.t > 3.2) G.msg = null; }
   const playing = G.mode === 'play';
   G.dist += SCROLL * dt * (G.mode === 'won' ? 2 : 1);
-  for (const c of G.clouds) { c.y += SCROLL * c.sp * dt; if (c.y > H + 80) Object.assign(c, newCloud(-c.h - rnd(0, 200), false)); }
+  for (const c of G.clouds) { c.y += SCROLL * c.sp * dt; if (c.y > H + 80) Object.assign(c, newCloud(-c.h - rnd(0, 200) - (G.dist > (LONDON_FROM + 1) * H ? rnd(300, 700) : 0), false)); }
   for (const c of G.hiClouds) { c.y += SCROLL * c.sp * dt; if (c.y > H + 120) Object.assign(c, newCloud(-c.h - rnd(100, 500), true)); }
   if (playing) {
     while (G.wave < WAVES.length && G.t >= WAVES[G.wave][0]) spawnWave(WAVES[G.wave++]);
     updatePlayer(dt);
   } else if (G.mode === 'won') { G.endT += dt; P.y -= dt * 60 * G.endT; }
   else G.endT += dt;
+  groundFires(dt); balloons(dt);
   updateBoss(dt, playing);
   updateEnemies(dt, playing);
   updateBullets(dt, playing);
@@ -644,12 +647,51 @@ function updateItems(dt, playing) {
 function chunk(i) {
   const k = V.s * V.dpr;
   if (!V.chunks[i]) {
-    const c = mkCanvas(GW * k, H * k);
-    paintGround(c.getContext('2d'), GW * k, H * k, ROUTE[Math.min(i, ROUTE.length - 1)], 100 + i * 7, k);
+    const c = mkCanvas(V.gw * k, H * k);
+    V.fires[i] = paintGround(c.getContext('2d'), V.gw * k, H * k, ROUTE[Math.min(i, ROUTE.length - 1)], 100 + i * 7, k);
     V.chunks[i] = c;
-    for (const kk in V.chunks) if (+kk < i - 3) delete V.chunks[kk];
+    for (const kk in V.chunks) if (+kk < i - 3) { delete V.chunks[kk]; delete V.fires[kk]; }
   }
   return V.chunks[i];
+}
+// the next strip is painted while nothing else is happening, so it never costs a frame
+let prepaintFor = -1;
+function prepaint(i) { if (prepaintFor === i || V.chunks[i]) return; prepaintFor = i; setTimeout(() => chunk(i), 30); }
+// fires burning in London send up smoke that drifts away on the wind
+function groundFires(dt) {
+  const i0 = Math.floor(G.dist / H), off = (V.gw - W) / 2;
+  for (let i = Math.max(0, i0 - 1); i <= i0 + 1; i++) {
+    const F = V.fires[i]; if (!F) continue;
+    const y0 = H - (i + 1) * H + G.dist;
+    for (const [fx, fy] of F) {
+      const x = fx - off, y = y0 + fy;
+      if (y < -60 || y > H + 20 || x < -40 || x > W + 40) continue;
+      if (Math.random() < dt * 5) G.fx.push({ k: 'plume', x: x + rnd(-3, 3), y: y + rnd(-3, 3), vx: rnd(10, 18), vy: rnd(-10, -4), t: 0, life: rnd(3, 4.5), r: rnd(5, 8), drag: .1, ground: true });
+      if (Math.random() < dt * 9) G.fx.push({ k: 'fire', x: x + rnd(-4, 4), y: y + rnd(-3, 3), vx: 0, vy: 0, t: 0, life: rnd(.25, .5), r: rnd(3, 6), drag: 0, ground: true });
+    }
+  }
+}
+// barrage balloons over London, floating between the ground and us
+function balloons(dt) {
+  const i = Math.floor((G.dist + H) / H);
+  if (i > LONDON_FROM && G.balloonT !== undefined) { G.balloonT -= dt; if (G.balloonT <= 0) { G.balloonT = rnd(2.5, 4.5); G.balloons.push({ x: rnd(10, W - 10), y: -60, rot: rnd(-.5, .5), t: rnd(0, 6) }); } }
+  for (const b of G.balloons) { b.y += SCROLL * 1.12 * dt; b.t += dt; }
+  G.balloons = G.balloons.filter(b => b.y < H + 120);
+}
+function drawBalloon(b, k0) {
+  const sway = Math.sin(b.t * .7) * .06, x = b.x * k0, y = b.y * k0, k = k0 * 1.8;
+  // the cable down to its winch on the ground, and its shadow there
+  cx.strokeStyle = 'rgba(30,30,30,.35)'; cx.lineWidth = .5 * k; cx.beginPath(); cx.moveTo(x, y + 6 * k); cx.lineTo(x + 34 * k, y + 52 * k); cx.stroke();
+  cx.fillStyle = 'rgba(14,18,12,.22)'; cx.save(); cx.translate(x + 40 * k, y + 56 * k); cx.rotate(b.rot + sway); ell(cx, 0, 0, 5 * k, 11 * k); cx.fill(); cx.restore();
+  cx.save(); cx.translate(x, y); cx.rotate(b.rot + sway);
+  const gr = cx.createLinearGradient(-6 * k, 0, 6 * k, 0); gr.addColorStop(0, '#e4e6e2'); gr.addColorStop(.45, '#b8bcb8'); gr.addColorStop(1, '#6e726e');
+  // the three fins at the tail
+  cx.fillStyle = '#9a9e9a'; for (const s of [-1, 1]) { cx.beginPath(); cx.ellipse(s * 4.6 * k, 9 * k, 3 * k, 4.6 * k, s * .5, 0, TAU); cx.fill(); }
+  cx.fillStyle = '#868a86'; cx.beginPath(); cx.ellipse(0, 11 * k, 1.6 * k, 4.2 * k, 0, 0, TAU); cx.fill();
+  cx.fillStyle = gr; ell(cx, 0, 0, 5.6 * k, 12 * k); cx.fill();
+  cx.strokeStyle = 'rgba(0,0,0,.18)'; cx.lineWidth = .3 * k; for (let t = -8; t <= 8; t += 4) { cx.beginPath(); cx.moveTo(-5.4 * k, t * k); cx.quadraticCurveTo(0, (t + 1.4) * k, 5.4 * k, t * k); cx.stroke(); }
+  cx.fillStyle = 'rgba(255,255,255,.5)'; ell(cx, -2.2 * k, -5 * k, 1.2 * k, 4 * k); cx.fill();
+  cx.restore();
 }
 const PROPS = { spitfire: [[0, -.45, .13]], bf109: [[0, -.46, .12]], ju87: [[0, -.44, .14]], he111: [[-.17, -.2, .07], [.17, -.2, .07]], bf110: [[-.19, -.235, .08], [.19, -.235, .08]], fw200: [[-.27, -.16, .045], [-.13, -.16, .045], [.13, -.16, .045], [.27, -.16, .045]] };
 function drawPlane(type, x, y, size, rot, bank, alpha, alt, flash, scale) {
@@ -715,8 +757,9 @@ function render() {
   cx.fillStyle = '#0d1114'; cx.fillRect(0, 0, cv.width, cv.height);
   const sx = G.shake > 0 ? (Math.random() - .5) * G.shake * 10 : 0, sy = G.shake > 0 ? (Math.random() - .5) * G.shake * 10 : 0;
   cx.setTransform(1, 0, 0, 1, (V.ox + sx) * d, (V.oy + sy) * d);
-  const off = (GW - W) / 2, i0 = Math.floor(G.dist / H);
+  const off = (V.gw - W) / 2, i0 = Math.floor(G.dist / H);
   for (let i = Math.max(0, i0 - 1); i <= i0 + 2; i++) cx.drawImage(chunk(i), -off * k, (H - (i + 1) * H + G.dist) * k - 1);
+  prepaint(i0 + 3);
   for (const f of G.fx) {
     if (f.k !== 'splash') continue; const a = 1 - f.t / f.life;
     cx.strokeStyle = 'rgba(235,245,250,' + a * .8 + ')'; cx.lineWidth = 3 * k * a; ell(cx, f.x * k, f.y * k, f.r * (1 + f.t * 2) * k, f.r * (1 + f.t * 2) * .7 * k); cx.stroke();
@@ -724,6 +767,8 @@ function render() {
   }
   for (const c of G.clouds) cloud(c, true);
   cx.save(); cx.globalAlpha = .55; for (const c of G.clouds) cloud(c, false); cx.restore();
+  for (const f of G.fx) if (f.k === 'plume') { const q = f.t / f.life, a = Math.min(1, q * 6) * (1 - q); cx.fillStyle = 'rgba(48,44,40,' + a * .42 + ')'; ell(cx, f.x * k, f.y * k, f.r * (1 + q * 3) * k, f.r * (1 + q * 3) * k); cx.fill(); }
+  for (const b of G.balloons) drawBalloon(b, k);
   for (const f of G.fx) if (f.k === 'smoke' && f.ground) { const a = 1 - f.t / f.life; cx.fillStyle = 'rgba(58,56,54,' + a * .38 + ')'; ell(cx, f.x * k, f.y * k, f.r * (1 + f.t) * k, f.r * (1 + f.t) * k); cx.fill(); }
   // falling wrecks, below the planes still flying
   for (const f of G.fx) if (f.k === 'wreck') { const q = Math.min(1, f.t / f.life); drawPlane(f.type, f.x, f.y, f.size, f.rot, 0, 1 - q * .3, 1 - q, 0, 1 - q * .55); }
@@ -801,6 +846,14 @@ function drawItem(it, k) {
   cx.fillStyle = '#fff'; cx.font = '700 ' + (14 * k) + 'px "Barlow Semi Condensed", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   cx.fillText(it.k === 'pow' ? 'P' : it.k === 'repair' ? '+' : 'R', x, y + bob + 1 * k);
 }
+function hudTower(x, y, k) { // a small Big Ben: where the route ends
+  cx.save(); cx.translate(x, y); cx.scale(k, k);
+  cx.fillStyle = 'rgba(0,0,0,.45)'; cx.fillRect(-4.5, -30, 9, 31);
+  cx.fillStyle = '#e8d9b0'; cx.fillRect(-2.6, -18, 5.2, 18); cx.fillRect(-3.1, -22, 6.2, 4.4);
+  cx.beginPath(); cx.moveTo(-3.1, -22); cx.lineTo(0, -29); cx.lineTo(3.1, -22); cx.closePath(); cx.fill();
+  cx.fillStyle = '#2a2a2a'; cx.beginPath(); cx.arc(0, -15, 1.7, 0, TAU); cx.fill(); cx.fillStyle = '#e8d9b0'; cx.beginPath(); cx.arc(0, -15, 1.1, 0, TAU); cx.fill();
+  cx.restore();
+}
 function hud(k) {
   cx.textBaseline = 'top'; cx.textAlign = 'left';
   cx.fillStyle = 'rgba(0,0,0,.45)'; rr(cx, 8 * k, 8 * k, 130 * k, 40 * k, 8 * k); cx.fill();
@@ -813,7 +866,8 @@ function hud(k) {
   const prog = clamp(G.t / (BOSS_T + 8), 0, 1);
   cx.fillStyle = 'rgba(0,0,0,.4)'; rr(cx, (W - 10) * k, 92 * k, 4 * k, 200 * k, 2 * k); cx.fill();
   cx.fillStyle = '#ffd166'; rr(cx, (W - 10) * k, (92 + 200 * (1 - prog)) * k, 4 * k, 200 * prog * k, 2 * k); cx.fill();
-  cx.fillStyle = 'rgba(255,255,255,.75)'; cx.font = '600 ' + (10 * k) + 'px "Barlow Semi Condensed", sans-serif'; cx.textAlign = 'right'; cx.fillText('LONDON', (W - 4) * k, 76 * k);
+  hudTower((W - 8) * k, 88 * k, k);
+  const py = (92 + 200 * (1 - prog)) * k; cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo((W - 8) * k, py - 4 * k); cx.lineTo((W - 4.5) * k, py + 2.5 * k); cx.lineTo((W - 11.5) * k, py + 2.5 * k); cx.closePath(); cx.fill(); // our plane's place on the way
   const B = G.boss;
   if (B && !B.gone) {
     const left = B.parts.reduce((a, p) => a + (p.dead ? 0 : Math.max(0, p.hp)), 0);
@@ -835,7 +889,7 @@ let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
   if (G.mode !== 'paused' && G.mode !== 'title' && G.mode !== 'brief') update(dt);
-  else if (G.mode === 'title' || G.mode === 'brief') { G.t += dt; G.dist += SCROLL * dt; for (const c of G.clouds.concat(G.hiClouds)) { c.y += SCROLL * c.sp * dt; if (c.y > H + 120) Object.assign(c, newCloud(-c.h - 100, c.sp > 1)); } }
+  else if (G.mode === 'title' || G.mode === 'brief') { G.t += dt; G.dist += SCROLL * dt; G.fx.forEach(f => { f.t += dt; f.y += SCROLL * dt; }); G.fx = G.fx.filter(f => f.t < f.life); for (const c of G.clouds.concat(G.hiClouds)) { c.y += SCROLL * c.sp * dt; if (c.y > H + 120) Object.assign(c, newCloud(-c.h - 100, c.sp > 1)); } }
   render();
   requestAnimationFrame(frame);
 }
@@ -868,7 +922,7 @@ const ptrUp = () => { ptr.on = false; };
 cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp);
 function togglePause() {
   if (G.mode === 'play') { G.mode = 'paused'; $('pauseO').hidden = false; Snd.engine(false); Music.stop(); }
-  else if (G.mode === 'paused') { G.mode = 'play'; $('pauseO').hidden = true; Snd.engine(true); Music.start(G.boss ? 'boss' : 'march'); lastT = performance.now(); }
+  else if (G.mode === 'paused') { G.mode = 'play'; $('pauseO').hidden = true; Snd.engine(true);  lastT = performance.now(); }
 }
 function muteIcon() { $('btnMute').classList.toggle('off', Save.d.mute); }
 

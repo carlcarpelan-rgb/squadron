@@ -12,6 +12,7 @@ let html = rd('src/template.html');
 const put = (mark, txt) => { if (!html.includes(mark)) throw new Error('missing ' + mark); html = html.replace(mark, () => txt); };
 put('/*FONTS*/', fonts);
 put('/*ART*/', rd('src/art.js'));
+put('/*GROUND*/', rd('src/ground.js'));
 put('/*GAME*/', rd('src/game.js'));
 fs.mkdirSync(p.join(__dirname, 'dist'), { recursive: true });
 fs.writeFileSync(p.join(__dirname, 'dist/index.html'), html);
