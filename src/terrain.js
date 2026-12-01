@@ -185,14 +185,20 @@ const TERR = (() => {
     const cx = cv.getContext('2d'), img = cx.createImageData(w, h);
     return { i, gw, kp, w, h, cv, cx, img, row: 0, done: false, fires: [], route };
   }
+  // a square of ground centred on (cx, cd), size units across, north up: for circling over one place
+  function area(cx, cd, size, kp) {
+    const w = Math.ceil(size * kp), cv = document.createElement('canvas'); cv.width = w; cv.height = w;
+    const c2 = cv.getContext('2d');
+    return { i: 0, gw: 360, kp, w, h: w, cv, cx: c2, img: c2.createImageData(w, w), row: 0, done: false, fires: [], route: { d0: 0, dir: 1 }, area: { x0: cx - size / 2, d1: cd + size / 2 }, size };
+  }
   const tmp = [0, 0, 0];
   function step(job, rows) {
     const { i, gw, kp, w, h, img } = job, off = (gw - 360) / 2, px = img.data;
     const end = Math.min(h, job.row + rows);
     for (let y = job.row; y < end; y++) {
-      const D = job.route.d0 + job.route.dir * ((i + 1) * H - (y + .5) / kp);
+      const D = job.area ? job.area.d1 - (y + .5) / kp : job.route.d0 + job.route.dir * ((i + 1) * H - (y + .5) / kp);
       for (let x = 0; x < w; x++) {
-        const X = (x + .5) / kp - off;
+        const X = job.area ? job.area.x0 + (x + .5) / kp : (x + .5) / kp - off;
         ground(X, D, tmp);
         let r = tmp[0], g = tmp[1], b = tmp[2];
         // the shadows of high cloud, the haze of distance, the grain of the film
@@ -211,12 +217,12 @@ const TERR = (() => {
       // fires burning in the bombed parts of London
       const R = mulberry32(i * 31 + 7);
       const night = job.route.night;
-      for (let n = 0; n < (night ? 90 : 40); n++) {
+      for (let n = 0; n < (job.area ? 0 : night ? 90 : 40); n++) {
         const X = R() * 400 - 20, Dy = R() * H, D = job.route.d0 + job.route.dir * (i * H + Dy);
         if (D > CITY0 + 300 && urban(X, D) > .7 && !isWater(X, D) && fbm(X * .02 + 9, D * .02, 2) > (night ? .6 : .66)) job.fires.push([X + off, H - Dy]);
       }
     }
     return job.done;
   }
-  return { start, step, isWater, urban, H, CITY0, AF_X, AF_D };
+  return { area, start, step, isWater, urban, H, CITY0, AF_X, AF_D };
 })();

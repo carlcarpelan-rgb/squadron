@@ -1,20 +1,36 @@
 /* ===================== Squadron: the screens around the flying =====================
    Title → the base (Campaign, Hangar, Pilots) → briefing → the mission → the result → back to base. */
 
+// what the hangar sells. Levels raise a figure; equipment changes how the plane fights.
 const UPGRADES = [
-  { id: 'armour', name: 'Armour', desc: 'Steel plate behind the seat. Take one more hit.', cost: [120, 260, 480], stat: lv => (4 + lv) + ' hits',
+  { sec: 'Aircraft', id: 'armour', name: 'Armour', desc: 'Steel plate behind the seat. Take one more hit.', cost: [200, 450, 800], stat: lv => (4 + lv) + ' hits',
     icon: '<path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6v12M7.5 9.5h9" stroke="currentColor" stroke-width="1.4" opacity=".6"/>' },
-  { id: 'engine', name: 'Engine', desc: 'More boost from the Merlin. A quicker, nimbler plane.', cost: [100, 220, 420], stat: lv => (100 + lv * 7) + '% speed',
+  { sec: 'Aircraft', id: 'engine', name: 'Engine', desc: 'More boost from the Merlin. A quicker, nimbler plane.', cost: [150, 350, 650], stat: lv => (100 + lv * 7) + '% speed',
     icon: '<circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 9.6C11 6 11.3 3 12 2c.7 1 1 4 0 7.6M14.1 13.2c3.6.9 6 2.6 6.5 3.7-1.2.1-4-.9-6.5-3.7M9.9 13.2c-3.6.9-6 2.6-6.5 3.7 1.2.1 4-.9 6.5-3.7" fill="currentColor"/>' },
-  { id: 'guns', name: 'Guns', desc: 'Armourers rework the guns. Start every mission one step stronger.', cost: [180, 400], stat: lv => 'start at step ' + (1 + lv),
-    icon: '<path d="M6 21V9l1.5-5L9 9v12zM10.5 21V9L12 4l1.5 5v12zM15 21V9l1.5-5L18 9v12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' },
-  { id: 'rolls', name: 'Controls', desc: 'Lighter ailerons. One more barrel roll each mission.', cost: [90, 200], stat: lv => (3 + lv) + ' rolls',
+  { sec: 'Aircraft', id: 'rolls', name: 'Controls', desc: 'Lighter ailerons. One more barrel roll each mission.', cost: [150, 350], stat: lv => (3 + lv) + ' rolls',
     icon: '<path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M17.5 2.5v4.6h-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' },
-  { id: 'radio', name: 'Radio', desc: 'A better set. Call in the squadron once more each mission.', cost: [150, 340], stat: lv => (1 + lv) + ' calls',
+  { sec: 'Aircraft', id: 'magnet', name: 'Pickup range', desc: 'Coins and crates are drawn to you from further away.', cost: [120, 300], stat: lv => (100 + lv * 25) + '% range',
+    icon: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 8h4M14 8h4" stroke="currentColor" stroke-width="1.8"/>' },
+  { sec: 'Weapons', id: 'cannons', name: '20 mm cannons', desc: 'Two Hispano cannons in the wings. Heavy shells, whatever your gun step.', cost: [700, 1200], stat: lv => ['none fitted', 'fitted', 'faster feed'][lv],
+    icon: '<path d="M8 21V7l1.5-4L11 7v14zM13 21V7l1.5-4L16 7v14z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 13h12" stroke="currentColor" stroke-width="1.4"/>' },
+  { sec: 'Squadron', id: 'wing', name: 'Wingmen', desc: 'Pilots who fly with you from take-off, and come back with every new aircraft.', cost: [600, 1100], stat: lv => lv + (lv === 1 ? ' wingman' : ' wingmen'),
+    icon: '<path d="M12 4l1.6 6h6.4v1.6l-6.4 1.4L12 20l-1.6-7L4 11.6V10h6.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M4 18l2-1 2 1M16 18l2-1 2 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' },
+  { sec: 'Squadron', id: 'radio', name: 'Radio', desc: 'A better set. Call in the squadron once more each mission.', cost: [250, 550], stat: lv => (1 + lv) + ' calls',
     icon: '<path d="M12 13v8M9 21h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="11" r="2" fill="currentColor"/><path d="M8.2 7.2a5.4 5.4 0 0 0 0 7.6M15.8 7.2a5.4 5.4 0 0 1 0 7.6M5.4 4.4a9.4 9.4 0 0 0 0 13.2M18.6 4.4a9.4 9.4 0 0 1 0 13.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
-  { id: 'magnet', name: 'Pickup range', desc: 'Coins and crates are drawn to you from further away.', cost: [80, 180, 360], stat: lv => (100 + lv * 25) + '% range',
-    icon: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 8h4M14 8h4" stroke="currentColor" stroke-width="1.8"/>' }
+  { sec: 'Squadron', id: 'bigwing', name: 'Big Wing', desc: 'Your call brings two squadrons, and they hit the big ones hard.', cost: [900], stat: lv => lv ? 'two squadrons' : 'one squadron',
+    icon: '<path d="M3 15l4-1 4 1M9 9l4-1 4 1M13 17l4-1 4 1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' }
 ];
+const AMMO = [
+  { id: 'std', name: 'Standard', desc: 'Ball and tracer.', cost: 0 },
+  { id: 'inc', name: 'Incendiary', desc: 'De Wilde rounds. A hit can set the target burning.', cost: 800 },
+  { id: 'ap', name: 'Armour-piercing', desc: 'Goes straight through turrets and armour plate.', cost: 800 }
+];
+const MEDALS = [
+  { name: 'Mission complete', coins: 150, color: '#b07a3a' },
+  { name: 'Every aircraft home', coins: 200, color: '#b8bcc0' },
+  { name: '90% of the raid', coins: 250, color: '#e0b84a' }
+];
+const medalSvg = (i, on) => '<svg class="medal' + (on ? ' on' : '') + '" viewBox="0 0 20 24" aria-label="' + MEDALS[i].name + '"><path d="M6 1h8l-2 8H8z" fill="' + (on ? ['#7a1f1f', '#1f3a7a', '#2a5a2a'][i] : 'rgba(239,230,207,.12)') + '"/><circle cx="10" cy="15" r="7" fill="' + (on ? MEDALS[i].color : 'rgba(239,230,207,.1)') + '" stroke="' + (on ? 'rgba(0,0,0,.35)' : 'rgba(239,230,207,.25)') + '"/>' + (on ? '<circle cx="10" cy="15" r="4.6" fill="none" stroke="rgba(255,255,255,.35)"/>' : '') + '</svg>';
 const PILOTS = [
   { id: 'ashby', name: 'Flt Lt Tom Ashby', from: 'British · No. 92 Squadron', plane: 'Spitfire Mk I', trait: 'All-rounder', about: 'Quick, steady and hard to rattle. Eight Browning machine guns.', stats: [3, 3, 3], badge: 'raf', open: true },
   { id: 'hollis', name: 'Plt Off Jack Hollis', from: 'American volunteer · Eagle Squadron', plane: 'Hawker Hurricane', trait: 'Brawler', about: 'Flies a slower plane, hits harder and takes a beating.', stats: [2, 4, 4], badge: 'usa', lock: 'Joins after the Battle of Britain' },
@@ -93,7 +109,7 @@ const UI = {
       cp.missions = MISSION_ORDER.map((id, i) => Object.assign({ id, play: i === 0 || Save.d.done[MISSION_ORDER[i - 1]] || Save.d.done[id] }, MISSIONS[id]));
       return '<div class="camp open"><canvas class="camp-art" id="campArt"></canvas><div class="camp-head over"><div><div class="camp-name">' + cp.name + '</div><div class="camp-when">' + cp.when + '</div></div></div>' +
         '<ol class="missions">' + cp.missions.map((m, i) => m.play
-          ? '<li class="mission play" data-m="' + m.id + '"><span class="num">' + (i + 1) + '</span><span class="mt"><b>' + m.name + '</b><small>' + m.date + ' · ' + m.where + '</small></span><span class="ms">' + (Save.d.done[m.id] ? svg(ICONS.check, 'ic ok') : '') + (Save.d.bests[m.id] ? '<small>Best ' + fmt(Save.d.bests[m.id]) + '</small>' : Save.d.done[m.id] ? '' : '<small class="new">New</small>') + '</span></li>'
+          ? '<li class="mission play" data-m="' + m.id + '"><span class="num">' + (i + 1) + '</span><span class="mt"><b>' + m.name + '</b><small>' + m.date + ' · ' + m.where + '</small></span><span class="ms"><span class="medals">' + [0, 1, 2].map(j => medalSvg(j, (Save.d.medals[m.id] || [])[j])).join('') + '</span>' + (Save.d.bests[m.id] ? '<small>Best ' + fmt(Save.d.bests[m.id]) + '</small>' : '<small class="new">New</small>') + '</span></li>'
           : '<li class="mission locked"><span class="num">' + (i + 1) + '</span><span class="mt"><b>' + m.name + '</b><small>' + m.date + '</small></span><span class="ms">' + svg(ICONS.lock) + '<small>Fly mission ' + i + ' first</small></span></li>').join('') + '</ol></div>';
     }).join('');
     for (const li of el.querySelectorAll('.mission.play')) li.addEventListener('click', () => { this.click(); this.brief(li.dataset.m); });
@@ -115,26 +131,43 @@ const UI = {
   /* ---------- Hangar ---------- */
   hangar() {
     const el = $('tab-hangar'), u = Save.d.up, lo = loadout();
+    const row = up => {
+      const lv = u[up.id] || 0, max = up.cost.length, full = lv >= max, cost = full ? 0 : up.cost[lv], can = !full && Save.d.coins >= cost;
+      return '<div class="up' + (full ? ' full' : '') + '" data-u="' + up.id + '"><div class="up-ic">' + svg(up.icon) + '</div><div class="up-t"><b>' + up.name + '</b><small>' + up.desc + '</small>' +
+        '<div class="pips">' + Array.from({ length: max }, (_, i) => '<i class="' + (i < lv ? 'on' : '') + '"></i>').join('') + '<span>' + up.stat(lv) + '</span></div></div>' +
+        '<button class="buy' + (can ? '' : ' no') + '"' + (full ? ' disabled' : '') + '>' + (full ? (max > 1 ? 'Max' : 'Fitted') : svg(ICONS.coin, 'ic coin') + fmt(cost)) + '</button></div>';
+    };
+    const owned = Save.d.ammoOwned, cur = Save.d.ammo;
+    const ammo = '<div class="ammo">' + AMMO.map(a => {
+      const has = owned.includes(a.id), sel = cur === a.id;
+      return '<button class="am' + (sel ? ' sel' : '') + (has ? '' : ' locked') + '" data-a="' + a.id + '"><b>' + a.name + '</b><small>' + a.desc + '</small><span>' + (sel ? 'Loaded' : has ? 'Load' : svg(ICONS.coin, 'ic coin') + fmt(a.cost)) + '</span></button>';
+    }).join('') + '</div>';
+    const sec = n => '<h2 class="sec">' + n + '</h2><div class="ups">' + UPGRADES.filter(x => x.sec === n).map(row).join('') + '</div>';
     el.innerHTML = '<div class="apron"><canvas id="apron"></canvas><div class="apron-tag"><b>Spitfire Mk I</b><small>Flt Lt Tom Ashby</small></div></div>' +
-      '<div class="chips">' + [['Hits', lo.max], ['Speed', Math.round(lo.speed / 2.3) + '%'], ['Guns', 'step ' + lo.gun], ['Rolls', lo.rolls], ['Calls', lo.strikes], ['Range', Math.round(lo.magnet / .8) + '%']].map(([a, b]) => '<div class="chip"><small>' + a + '</small><b>' + b + '</b></div>').join('') + '</div>' +
-      '<h2 class="sec">Upgrades</h2><div class="ups">' + UPGRADES.map(up => {
-        const lv = u[up.id], max = up.cost.length, full = lv >= max, cost = full ? 0 : up.cost[lv], can = !full && Save.d.coins >= cost;
-        return '<div class="up' + (full ? ' full' : '') + '" data-u="' + up.id + '"><div class="up-ic">' + svg(up.icon) + '</div><div class="up-t"><b>' + up.name + '</b><small>' + up.desc + '</small>' +
-          '<div class="pips">' + Array.from({ length: max }, (_, i) => '<i class="' + (i < lv ? 'on' : '') + '"></i>').join('') + '<span>' + up.stat(lv) + '</span></div></div>' +
-          '<button class="buy' + (can ? '' : ' no') + '"' + (full ? ' disabled' : '') + '>' + (full ? 'Max' : svg(ICONS.coin, 'ic coin') + fmt(cost)) + '</button></div>';
-      }).join('') + '</div>';
-    for (const row of el.querySelectorAll('.up')) row.querySelector('.buy').addEventListener('click', () => this.buy(row.dataset.u));
+      '<div class="chips">' + [['Hits', lo.max], ['Speed', Math.round(lo.speed / 2.3) + '%'], ['Rolls', lo.rolls], ['Calls', lo.strikes], ['Wingmen', lo.wing], ['Ammo', AMMO.find(a => a.id === lo.ammo).name.split('-')[0]]].map(([a, b]) => '<div class="chip"><small>' + a + '</small><b>' + b + '</b></div>').join('') + '</div>' +
+      sec('Aircraft') + '<h2 class="sec">Weapons</h2>' + ammo + '<div class="ups">' + UPGRADES.filter(x => x.sec === 'Weapons').map(row).join('') + '</div>' + sec('Squadron');
+    for (const r of el.querySelectorAll('.up')) r.querySelector('.buy').addEventListener('click', () => this.buy(r.dataset.u));
+    for (const b of el.querySelectorAll('.am')) b.addEventListener('click', () => this.ammo(b.dataset.a));
     this.apron($('apron'));
   },
   buy(id) {
-    const up = UPGRADES.find(x => x.id === id), lv = Save.d.up[id];
+    const up = UPGRADES.find(x => x.id === id), lv = Save.d.up[id] || 0;
     if (lv >= up.cost.length) return;
     const cost = up.cost[lv];
     if (Save.d.coins < cost) { Snd.init(); Snd.tone(220, .12, 'square', .04, 160); const b = document.querySelector('.up[data-u="' + id + '"] .buy'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
     Save.d.coins -= cost; Save.d.up[id] = lv + 1; Save.put();
     Snd.init(); Snd.pickup();
     const y = $('tab-hangar').scrollTop; this.hangar(); $('tab-hangar').scrollTop = y; $('fund').textContent = fmt(Save.d.coins);
-    const row = document.querySelector('.up[data-u="' + id + '"]'); row.classList.add('flash');
+    document.querySelector('.up[data-u="' + id + '"]').classList.add('flash');
+  },
+  ammo(id) {
+    const a = AMMO.find(x => x.id === id), y = $('tab-hangar').scrollTop;
+    if (!Save.d.ammoOwned.includes(id)) {
+      if (Save.d.coins < a.cost) { Snd.init(); Snd.tone(220, .12, 'square', .04, 160); const b = document.querySelector('.am[data-a="' + id + '"]'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return; }
+      Save.d.coins -= a.cost; Save.d.ammoOwned.push(id); Snd.init(); Snd.pickup();
+    } else this.click();
+    Save.d.ammo = id; Save.put();
+    this.hangar(); $('tab-hangar').scrollTop = y; $('fund').textContent = fmt(Save.d.coins);
   },
   apron(cv) { // the plane on its dispersal pen: concrete, a painted line, its shadow
     const w = cv.clientWidth || 400, h = cv.clientHeight || 190, d = Math.min(2, window.devicePixelRatio || 1);
@@ -192,6 +225,7 @@ const UI = {
     const coins = $('resCoins'); coins.classList.toggle('void', !R.won);
     $('resCoinsLbl').textContent = R.won ? 'Coins paid out' : 'Coins collected · not paid out';
     $('resBonusRow').hidden = !R.won; $('resBonus').textContent = '+' + R.bonus;
+    $('resMedals').innerHTML = MEDALS.map((md, j) => '<div class="rm' + (R.medals[j] ? ' on' : '') + (R.newMedals[j] ? ' new' : '') + '">' + medalSvg(j, R.medals[j]) + '<span>' + md.name + '</span>' + (R.newMedals[j] ? '<b>+' + md.coins + '</b>' : '') + '</div>').join('');
     $('resBank').textContent = fmt(Save.d.coins - R.earned);
     // count up: score, then coins into the fund
     $('resBonusLbl').textContent = M.obj === 'convoy' ? 'Bonus for aircraft home and ships saved' : M.obj === 'airfield' ? 'Bonus for aircraft home and the field intact' : 'Bonus for aircraft brought home';

@@ -109,6 +109,26 @@ h2.sec { font: 600 13px 'Barlow Semi Condensed'; letter-spacing: .2em; text-tran
 .buy.shake { animation: shake .35s; }
 @keyframes shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
 
+/* ammunition */
+.ammo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.am { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); cursor: pointer; min-height: 118px; }
+.am b { font-size: 15px; }
+.am small { font-size: 12px; line-height: 1.25; color: var(--ink2); flex: 1; }
+.am span { display: flex; align-items: center; gap: 4px; font: 700 13px 'Barlow Semi Condensed'; letter-spacing: .1em; text-transform: uppercase; color: var(--brass); }
+.am span .ic { width: 14px; height: 14px; }
+.am.sel { border-color: var(--brass); background: rgba(220,176,78,.1); }
+.am.sel span { color: var(--ok); }
+.am.locked span { color: #f3d27a; letter-spacing: 0; font-size: 15px; }
+.am.shake { animation: shake .35s; }
+/* medals */
+.medals { display: flex; gap: 2px; }
+.medal { width: 15px; height: 18px; }
+.rmedals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 4px; }
+.rm { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 9px; border: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--ink3); }
+.rm .medal { width: 24px; height: 29px; }
+.rm.on { color: var(--ink2); }
+.rm.new { border-color: rgba(220,176,78,.55); background: rgba(220,176,78,.08); color: var(--ink); }
+.rm b { color: #f3d27a; font-size: 14px; }
 /* pilots */
 .pilotc { display: flex; gap: 14px; padding: 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); margin-bottom: 10px; }
 .pilotc.sel { border-color: rgba(220,176,78,.5); background: rgba(220,176,78,.07); }
@@ -217,6 +237,7 @@ body.touch #btnStrike { display: flex; }
     <div class="kick" id="resKick"></div>
     <h2 id="resTitle"></h2>
     <p id="resBody"></p>
+    <div class="rmedals" id="resMedals"></div>
     <div class="stats">
       <div class="big"><span>Score <span class="besttag" id="resBest">New best</span></span><b id="resScore">0</b></div>
       <div><span>Enemy aircraft shot down</span><b id="resKills"></b></div>

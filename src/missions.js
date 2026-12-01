@@ -26,7 +26,7 @@ const MISSIONS = {
       [48, 'four', 'bf109', 4, { x: .65, red: true }],
       [55, 'block', 'do17', 4, { bomb: true, escort: 2 }],
       [63, 'divebomb', 'ju87', 5, {}],
-      [70, 'rise', 'bf109', 3, {}],
+      [68, 'leader', 'he111', 1, {}],
       [76, 'four', 'bf109', 4, { x: .5 }],
       [83, 'divebomb', 'ju87', 5, { red: true }],
       [91, 'block', 'do17', 3, { bomb: true, escort: 2 }]
@@ -38,7 +38,7 @@ const MISSIONS = {
     brief: ['Adlertag: the day the Luftwaffe means to wipe Fighter Command off its own airfields. The raids are heading for Biggin Hill.',
       'Patrol over the field. Every bomber that reaches it leaves craters where the squadron needs to land. If the field goes, we go with it.'],
     start: { text: 'PATROL', sub: '13 August 1940 · over Biggin Hill' },
-    route: { d0: 7.55 * STRIP + 230, dir: -1 }, scroll: 1.5, obj: 'airfield',
+    route: { d0: 7.55 * STRIP + 230, dir: -1 }, scroll: 0, orbit: true, obj: 'airfield',
     win: ['The field holds', 'Biggin Hill is cratered but working. The squadron lands on its own grass tonight.'],
     waves: [
       [4, 'v', 'bf109', 5, { x: .5 }],
@@ -74,7 +74,8 @@ const MISSIONS = {
       [46, 'stukas', 'ju87', 6, {}],
       [53, 'block', 'ju88', 3, { escort: 2 }],
       [60, 'four', 'bf109', 4, { x: .3 }], [61, 'four', 'bf109', 4, { x: .7 }],
-      [70, 'lowrun', 'do17', 5, { x: .4 }],
+      [66, 'leader', 'he111', 1, {}],
+      [74, 'lowrun', 'do17', 5, { x: .4 }],
       [76, 'rise', 'bf109', 4, {}],
       [82, 'stukas', 'ju87', 6, { red: true }],
       [90, 'block', 'ju88', 4, { escort: 3 }]
@@ -98,7 +99,7 @@ const MISSIONS = {
       [35, 'rise', 'bf109', 3, {}],
       [39, 'cross', 'bf109', 4, { from: 1, y: 150 }],
       [43, 'heavy', 'bf110', 2, {}],
-      [50, 'four', 'bf109', 4, { x: .5 }],
+      [47, 'leader', 'he111', 1, {}],
       [55, 'pass', 'bf109', 5, { side: -1, red: true }],
       [60, 'block', 'do17', 4, { escort: 2 }],
       [66, 'rush', 'bf109', 3, { x: .2 }], [66.5, 'rush', 'bf109', 3, { x: .8 }], [68, 'rush', 'bf109', 3, { x: .5 }],
@@ -127,8 +128,9 @@ const MISSIONS = {
       [28, 'block', 'he111', 4, { red: true }],
       [36, 'stream', 'he111', 5, {}],
       [46, 'block', 'do17', 4, {}],
-      [54, 'lowrun', 'ju88', 4, { x: .3 }],
-      [62, 'stream', 'he111', 6, { red: true }],
+      [52, 'leader', 'he111', 1, {}],
+      [60, 'lowrun', 'ju88', 4, { x: .3 }],
+      [66, 'stream', 'he111', 6, { red: true }],
       [72, 'block', 'ju88', 3, {}],
       [80, 'stream', 'do17', 6, {}],
       [90, 'block', 'he111', 5, {}]
