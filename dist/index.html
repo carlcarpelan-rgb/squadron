@@ -1885,10 +1885,11 @@ function updateItems(dt, playing) {
   for (const it of G.items) {
     it.t += dt;
     const d = Math.hypot(P.x - it.x, P.y - it.y);
-    if (playing && d < 70) { it.vx += (P.x - it.x) * 8 * dt; it.vy += (P.y - it.y) * 8 * dt; }
-    else { it.vx *= 1 - 2 * dt; it.vy += ((it.k === 'coin' ? 60 : 45) - it.vy) * 2 * dt; }
-    it.x += it.vx * dt; it.y += it.vy * dt;
-    if (playing && d < 18) {
+    if (playing && d < 80) { // close by: it flies straight into the plane, faster the nearer it gets
+      const sp = (300 + (80 - d) * 6) * dt, m = Math.min(d, sp) / Math.max(d, .001);
+      it.x += (P.x - it.x) * m; it.y += (P.y - it.y) * m; it.vx = 0; it.vy = 0;
+    } else { it.vx *= 1 - 2 * dt; it.vy += ((it.k === 'coin' ? 60 : 45) - it.vy) * 2 * dt; it.x += it.vx * dt; it.y += it.vy * dt; }
+    if (playing && Math.hypot(P.x - it.x, P.y - it.y) < 24) {
       it.dead = true;
       if (it.k === 'coin') { G.coinsRun++; G.score += 10; Snd.coin(); }
       else {
