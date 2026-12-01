@@ -1,7 +1,7 @@
 /* ===================== Squadron: the game =====================
    A vertical scrolling air combat game. The play area is 360 x 640 units, scaled to fit the screen.
    Mission 1: Battle of Britain. Intercept a raid over the Channel before it reaches London. */
-const W = 360, H = 640, GW_MAX = 760;         // play area, and the widest ground we paint (for wide screens)
+const W = 360, H = 640, GW_MAX = 1120;         // play area, and the widest ground we paint (for wide screens)
 const $ = id => document.getElementById(id);
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 const Save = {
@@ -165,8 +165,7 @@ const Music = {
 
 /* ---------- the mission ---------- */
 // the route below us: each 640-unit strip of ground, in the order we fly over them
-const ROUTE = ['sea', 'sea', 'coast', 'fields', 'village', 'fields', 'town', 'fields', 'suburb', 'london', 'westminster', 'stpauls', 'london', 'towerbridge', 'docks', 'london', 'london', 'docks', 'london'];
-const LONDON_FROM = ROUTE.indexOf('suburb');
+const LONDON_FROM = 8; // the strip where the suburbs begin
 const SCROLL = 50; // units per second
 // enemy waves: [seconds, pattern, plane, count, options]. red: shoot down the whole formation for better guns
 const WAVES = [
@@ -217,7 +216,7 @@ function layout() {
   V.s = Math.min(V.ch / H, V.cw / W);
   V.ox = (V.cw - W * V.s) / 2; V.oy = (V.ch - H * V.s) / 2;
   V.gw = clamp(Math.ceil(V.cw / V.s) + 6, W + 20, GW_MAX); // paint only as wide as can be seen
-  V.chunks = {}; V.fires = {}; V.vig = null;
+  V.jobs = {}; V.fires = {}; V.vig = null;
 }
 window.addEventListener('resize', layout);
 
@@ -622,13 +621,11 @@ function explode(x, y, k, quiet) {
   G.fx.push({ k: 'ring', x, y, vx: 0, vy: 0, t: 0, life: .4, r: 30 * k });
 }
 function crash(x, y, size) { // a wreck reaches the ground: a splash at sea, a burst of fire on land
-  if (groundAt(y) === 'sea') { G.fx.push({ k: 'splash', x, y, vx: 0, vy: 0, t: 0, life: 1.2, r: size * .35, ground: true }); Snd.splash(); }
+  if (groundAt(y, x) === 'sea') { G.fx.push({ k: 'splash', x, y, vx: 0, vy: 0, t: 0, life: 1.2, r: size * .35, ground: true }); Snd.splash(); }
   else { G.fx.push({ k: 'flashb', x, y, vx: 0, vy: 0, t: 0, life: .22, r: size * .5, ground: true }); for (let i = 0; i < 6; i++) G.fx.push({ k: 'smoke', x: x + rnd(-8, 8), y: y + rnd(-8, 8), vx: rnd(-15, 15), vy: rnd(-15, 15), t: 0, life: rnd(1.5, 2.5), r: rnd(6, 10), drag: 1, ground: true }); Snd.tone(70, .3, 'sine', .12, 35); }
 }
-function groundAt(y) { // which kind of ground lies under a point on screen
-  const d = G.dist + (H - y), i = Math.floor(d / H), kind = ROUTE[Math.min(i, ROUTE.length - 1)];
-  if (kind === 'coast') return (d - i * H) / H < .45 ? 'sea' : 'land';
-  return kind === 'sea' ? 'sea' : 'land';
+function groundAt(y, x) { // what lies under a point on screen
+  return TERR.isWater(x == null ? W / 2 : x, G.dist + (H - y)) ? 'sea' : 'land';
 }
 function nearestTarget(x, y) {
   let best = null, bd = 1e9;
@@ -695,19 +692,27 @@ function updateItems(dt, playing) {
 }
 
 /* ---------- drawing ---------- */
-function chunk(i) {
-  const k = V.s * V.dpr;
-  if (!V.chunks[i]) {
-    const c = mkCanvas(V.gw * k, H * k);
-    V.fires[i] = paintGround(c.getContext('2d'), V.gw * k, H * k, ROUTE[Math.min(i, ROUTE.length - 1)], 100 + i * 7, k);
-    V.chunks[i] = c;
-    for (const kk in V.chunks) if (+kk < i - 3) { delete V.chunks[kk]; delete V.fires[kk]; }
-  }
-  return V.chunks[i];
+// the ground comes in strips of 640 units, painted by the terrain a few rows at a time so play never stutters
+function paintRes() { return clamp(V.s * V.dpr * .5, .8, 1.25); }
+function job(i) {
+  if (!V.jobs[i]) V.jobs[i] = TERR.start(i, V.gw, paintRes());
+  return V.jobs[i];
 }
-// the next strip is painted while nothing else is happening, so it never costs a frame
-let prepaintFor = -1;
-function prepaint(i) { if (prepaintFor === i || V.chunks[i]) return; prepaintFor = i; setTimeout(() => chunk(i), 30); }
+function chunk(i, now) { // now: it is needed this frame, so finish it
+  const j = job(i);
+  if (!j.done && now) while (!TERR.step(j, 200));
+  if (j.done && !V.fires[i]) V.fires[i] = j.fires;
+  if (j.done && !j.full) { // scale it up once, to screen resolution, so each frame only copies it
+    const k = V.s * V.dpr, f = mkCanvas(V.gw * k, H * k + 2), fc = f.getContext('2d'); // 2 px taller, so strips overlap and never show a gap
+    fc.imageSmoothingEnabled = true; fc.imageSmoothingQuality = 'high'; fc.drawImage(j.cv, 0, 0, f.width, f.height); j.full = f; j.cv = null;
+  }
+  for (const kk in V.jobs) if (+kk < i - 3) { delete V.jobs[kk]; delete V.fires[kk]; }
+  return j.done ? j.full : null;
+}
+function prepaint(i) { // spend about 3 ms of each frame on the strips ahead
+  const t0 = performance.now();
+  for (let n = i; n <= i + 1; n++) { const j = job(n); while (!j.done && performance.now() - t0 < 3) TERR.step(j, 2); if (!j.done) return; }
+}
 // fires burning in London send up smoke that drifts away on the wind
 function groundFires(dt) {
   const i0 = Math.floor(G.dist / H), off = (V.gw - W) / 2;
@@ -809,8 +814,8 @@ function render() {
   const sx = G.shake > 0 ? (Math.random() - .5) * G.shake * 10 : 0, sy = G.shake > 0 ? (Math.random() - .5) * G.shake * 10 : 0;
   cx.setTransform(1, 0, 0, 1, (V.ox + sx) * d, (V.oy + sy) * d);
   const off = (V.gw - W) / 2, i0 = Math.floor(G.dist / H);
-  for (let i = Math.max(0, i0 - 1); i <= i0 + 2; i++) cx.drawImage(chunk(i), -off * k, (H - (i + 1) * H + G.dist) * k - 1);
-  prepaint(i0 + 3);
+  for (let i = Math.max(0, i0 - 1); i <= i0 + 2; i++) { const y = Math.round((H - (i + 1) * H + G.dist) * k); if (y > cv.height - V.oy * d + 20 || y + H * k < -V.oy * d - 20) continue; cx.drawImage(chunk(i, true), Math.round(-off * k), y); }
+  prepaint(i0 + 1);
   for (const f of G.fx) {
     if (f.k !== 'splash') continue; const a = 1 - f.t / f.life;
     cx.strokeStyle = 'rgba(235,245,250,' + a * .8 + ')'; cx.lineWidth = 3 * k * a; ell(cx, f.x * k, f.y * k, f.r * (1 + f.t * 2) * k, f.r * (1 + f.t * 2) * .7 * k); cx.stroke();
@@ -1010,4 +1015,4 @@ for (let i = 0; i < 6; i++) G.clouds.push(newCloud(rnd(-100, H), false));
 for (let i = 0; i < 3; i++) G.hiClouds.push(newCloud(rnd(-300, H), true));
 showTitle();
 requestAnimationFrame(frame);
-window.__sq = { strike, addWingmen, G, P, update, render, startMission, showBrief, roll, Save, spawnWave, set god(v) { window.__god = v; } };
+window.__sq = { V, prepaint, chunk, strike, addWingmen, G, P, update, render, startMission, showBrief, roll, Save, spawnWave, set god(v) { window.__god = v; } };
