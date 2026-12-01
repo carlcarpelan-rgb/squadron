@@ -183,7 +183,7 @@ const UI = {
     $('resKick').textContent = R.won ? 'Mission accomplished' : 'Mission failed';
     $('resTitle').textContent = R.won ? 'The raid is broken' : 'Shot down';
     $('resBody').textContent = R.won ? 'The Condor is down and the bombers have turned for home. London is safe tonight.' : 'All three aircraft lost. The raid flies on to London.';
-    $('resScore').textContent = '0'; $('resKills').textContent = R.kills; $('resAcc').textContent = R.acc + '%';
+    $('resScore').textContent = '0'; $('resKills').textContent = R.kills + ' of ' + R.seen; $('resAcc').textContent = (R.seen ? Math.round(R.kills / R.seen * 100) : 0) + '%';
     $('resBest').hidden = !R.best;
     const coins = $('resCoins'); coins.classList.toggle('void', !R.won);
     $('resCoinsLbl').textContent = R.won ? 'Coins paid out' : 'Coins collected · not paid out';

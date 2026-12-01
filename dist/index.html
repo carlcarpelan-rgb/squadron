@@ -221,8 +221,8 @@ body.touch #btnStrike { display: flex; }
     <p id="resBody"></p>
     <div class="stats">
       <div class="big"><span>Score <span class="besttag" id="resBest">New best</span></span><b id="resScore">0</b></div>
-      <div><span>Enemy aircraft down</span><b id="resKills"></b></div>
-      <div><span>Hit rate</span><b id="resAcc"></b></div>
+      <div><span>Enemy aircraft shot down</span><b id="resKills"></b></div>
+      <div><span>Of the raid destroyed</span><b id="resAcc"></b></div>
       <div class="gold"><span id="resCoinsLbl">Coins</span><b id="resCoins">0</b></div>
       <div class="gold" id="resBonusRow"><span>Bonus for aircraft brought home</span><b id="resBonus"></b></div>
       <div class="gold"><span>Squadron fund</span><b id="resBank"></b></div>
@@ -1021,7 +1021,7 @@ let groupId = 0;
 function startMission() {
   groupId = 0;
   RNG = mulberry32(1940);
-  Object.assign(G, { friends: [], strike: null, balloons: [], balloonT: 0, mode: 'play', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, endT: 0, msg: { text: 'SCRAMBLE!', sub: '15 September 1940 · over the Channel', t: 0 } });
+  Object.assign(G, { friends: [], strike: null, balloons: [], balloonT: 0, mode: 'play', seen: 0, t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, endT: 0, msg: { text: 'SCRAMBLE!', sub: '15 September 1940 · over the Channel', t: 0 } });
   const lo = loadout();
   Object.assign(P, { wing: [], strikes: lo.strikes, lives: 3, speed: lo.speed, magnet: lo.magnet, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: lo.max, max: lo.max, gun: lo.gun, rolls: lo.rolls, rollT: 0, inv: 1.5, fireT: 0, rocketT: 0, alive: true, bank: 0, enter: 0 });
   G.clouds = []; G.hiClouds = [];
@@ -1036,7 +1036,7 @@ function endMission(won) {
   G.mode = won ? 'won' : 'lost'; G.endT = 0;
   Snd.engine(false); Music.stop();
   const bonus = won ? 50 + P.lives * 25 + P.hp * 10 : 0, earned = won ? G.coinsRun + bonus : 0;
-  const R = { won, bonus, earned, collected: G.coinsRun, score: G.score, kills: G.kills, acc: G.shots ? Math.round(G.hits / G.shots * 100) : 0, best: false };
+  const R = { won, bonus, earned, collected: G.coinsRun, score: G.score, kills: G.kills, seen: G.seen, best: false };
   Save.d.coins += earned;
   if (won) { Save.d.done.m1 = true; Save.d.missions++; }
   if (G.score > (Save.d.bests.m1 || 0)) { Save.d.bests.m1 = G.score; R.best = true; }
@@ -1048,7 +1048,7 @@ function endMission(won) {
 function enemy(type, x, y, path, extra) {
   const T = TYPES[type];
   const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp: T.hp, max: T.hp, t: 0, path, fireT: rnd(T.fire[0], T.fire[1]) * .6, size: T.size, flash: 0, rot: Math.PI, wait: 0 }, extra || {});
-  G.enemies.push(e); return e;
+  G.enemies.push(e); G.seen = (G.seen || 0) + 1; return e;
 }
 function spawnWave(w) {
   const [, kind, type, n, o] = w, g = ++groupId;
@@ -1084,7 +1084,7 @@ function spawnBoss() {
   part('bomb', -.07, .14, 20, 12, 2, { eng: [1] });
   part('bomb', .07, .14, 20, 12, 2, { eng: [2] });
   part('core', 0, .06, 160, 40, 3, {});
-  B.engines = [-.27, -.13, .13, .27].map(x => ({ x, fire: 0 }));
+  B.engines = [-.27, -.13, .13, .27].map(x => ({ x, fire: 0 })); G.seen = (G.seen || 0) + 1;
   B.total = B.parts.reduce((a, p) => a + p.max, 0);
   G.msg = { text: 'THE CONDOR', sub: 'Four engines. Leading the raid.', t: 0 };
   Snd.siren(); Snd.radio(); 
@@ -1391,6 +1391,7 @@ function updateEnemies(dt, playing) {
   });
 }
 function damage(e, d) {
+  if (e.hp <= 0) return; // already going down: do not count it twice
   e.hp -= d; e.flash = 1; G.hits++;
   if (e.hp > 0) { Snd.hit(); return; }
   G.kills++; G.score += TYPES[e.type].score;
@@ -1446,7 +1447,7 @@ function updateBullets(dt, playing) {
   for (const b of G.pb) {
     if (b.dead) continue;
     for (const e of G.enemies) {
-      if (e.wait > 0) continue;
+      if (e.wait > 0 || e.hp <= 0) continue;
       const big = e.type === 'he111' || e.type === 'bf110', r = e.size * .4;
       if (Math.abs(b.x - e.x) < r && Math.abs(b.y - e.y) < r * (big ? .55 : .7)) {
         b.dead = true; damage(e, b.d);
@@ -1991,7 +1992,7 @@ const UI = {
     $('resKick').textContent = R.won ? 'Mission accomplished' : 'Mission failed';
     $('resTitle').textContent = R.won ? 'The raid is broken' : 'Shot down';
     $('resBody').textContent = R.won ? 'The Condor is down and the bombers have turned for home. London is safe tonight.' : 'All three aircraft lost. The raid flies on to London.';
-    $('resScore').textContent = '0'; $('resKills').textContent = R.kills; $('resAcc').textContent = R.acc + '%';
+    $('resScore').textContent = '0'; $('resKills').textContent = R.kills + ' of ' + R.seen; $('resAcc').textContent = (R.seen ? Math.round(R.kills / R.seen * 100) : 0) + '%';
     $('resBest').hidden = !R.best;
     const coins = $('resCoins'); coins.classList.toggle('void', !R.won);
     $('resCoinsLbl').textContent = R.won ? 'Coins paid out' : 'Coins collected · not paid out';
