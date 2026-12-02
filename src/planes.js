@@ -140,7 +140,8 @@ function cross(c, L, x, y, r) { // the Balkenkreuz: black, with white flanks
 /* ---------- the aircraft ---------- */
 const PLANES = {
   // Supermarine Spitfire Mk I: the elliptical wing; Dark Earth and Dark Green
-  spitfire(c, L, mk5) {
+  spitfire(c, L, mk) {
+    const mk5 = !!mk, mk9 = mk === 9;
     const earth = mk5 ? '#6f7372' : '#6e5c3f', green = '#3e4a30', camo = () => rafCamo(c, L, mk5 ? 43 : 41, earth, green);
     const tip = .48, c0 = .215, yq = -.07, ch = f => c0 * Math.sqrt(Math.max(0, 1 - f * f));
     const le = f => yq - .28 * ch(f), te = f => yq + .72 * ch(f);
@@ -155,7 +156,8 @@ const PLANES = {
       te: () => { for (let i = 0; i <= 40; i++) { const f = -1 + i / 20; c.lineTo(f * tip * L, te(Math.abs(f)) * L); } },
       after: () => {
         rootShadow(c, L, 0, -.16, .12, .045);
-        rafRoundel(c, L, -.32, -.065, .052); rafRoundel(c, L, .32, -.065, .052);
+        if (mk9) for (const s of [-1, 1]) { c.save(); c.beginPath(); c.rect(s > 0 ? .17 * L : -.33 * L, -L, .16 * L, 2 * L); c.clip(); for (let i = 0; i < 5; i++) { c.fillStyle = i % 2 ? '#141414' : '#e8e6de'; c.fillRect((s > 0 ? .17 : -.33) * L + i * .032 * L, -L, .032 * L, 2 * L); } c.restore(); } // invasion stripes
+        rafRoundel(c, L, -.38, -.065, .045); rafRoundel(c, L, .38, -.065, .045);
         if (mk5) for (const s of [-1, 1]) { c.fillStyle = '#26282a'; c.fillRect(s * .19 * L - L * .005, (le(.19 / tip) - .05) * L, L * .01, L * .055); c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(s * .19 * L, (le(.19 / tip) + .03) * L, .012 * L, .03 * L, 0, 0, TAU); c.fill(); for (const x of [.25, .28]) { c.fillStyle = 'rgba(25,20,15,.8)'; c.fillRect(s * x * L - L * .003, le(x / tip) * L, L * .006, L * .008); } } // the Hispano barrels and their blisters
         else for (const s of [-1, 1]) for (const x of [.17, .2, .23, .28]) { c.fillStyle = 'rgba(25,20,15,.8)'; c.fillRect(s * x * L - L * .003, le(x / tip) * L, L * .006, L * .008); } // gun ports, patched over
       }
@@ -166,13 +168,108 @@ const PLANES = {
       exhaust(c, L, -.045, -.33, -.16, .012); exhaust(c, L, .045, -.33, -.16, .012);
       lines(c, L, [[-.04, -.27, .04, -.27], [-.044, -.2, .044, -.2], [-.04, .1, .04, .1], [-.03, .22, .03, .22]], .22);
       c.fillStyle = mk5 ? '#b9c6a6' : '#c8b46e'; if (mk5) c.fillRect(-L, .25 * L, L * 2, .03 * L); else c.fillRect(-.02 * L, .26 * L, .04 * L, .01 * L);
+      if (mk9) { for (let i = 0; i < 5; i++) { c.fillStyle = i % 2 ? '#141414' : '#e8e6de'; c.fillRect(-L, (.12 + i * .02) * L, 2 * L, .02 * L); } c.fillStyle = '#e8e6de'; c.fillRect(-.012 * L, -.36 * L, .024 * L, .024 * L); c.fillStyle = '#b3261e'; c.fillRect(-.012 * L, -.36 * L, .012 * L, .012 * L); c.fillRect(0, -.348 * L, .012 * L, .012 * L); } // the fuselage stripes; the Polish check on the nose
     } });
     // the fin seen from above, the canopy, the spinner
     c.fillStyle = shade(green, -.2); c.beginPath(); c.ellipse(0, .36 * L, .008 * L, .05 * L, 0, 0, TAU); c.fill();
     glass(c, L, () => { c.beginPath(); c.ellipse(0, -.075 * L, .026 * L, .07 * L, 0, 0, TAU); }, () => { c.strokeStyle = 'rgba(30,30,28,.9)'; c.lineWidth = L * .004; c.beginPath(); c.moveTo(-.03 * L, -.11 * L); c.lineTo(.03 * L, -.11 * L); c.moveTo(-.03 * L, -.04 * L); c.lineTo(.03 * L, -.04 * L); c.stroke(); c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.ellipse(-.009 * L, -.1 * L, .005 * L, .02 * L, -.1, 0, TAU); c.fill(); });
     spinner(c, L, 0, -.415, .025, mk5 ? '#b9c6a6' : '#2e2a26');
   },
-  spitfire5(c, L) { PLANES.spitfire(c, L, true); },
+  spitfire5(c, L) { PLANES.spitfire(c, L, 5); },
+  spitfire9(c, L) { PLANES.spitfire(c, L, 9); },
+  // Hawker Hurricane Mk IIc, tropicalised: a thick wing with four cannon, a humped back; Dark Earth and Middle Stone
+  hurricane(c, L) {
+    const camo = () => rafCamo(c, L, 51, '#b09a6c', '#7a6544');
+    const tip = .47, le = f => -.105 + .035 * f, te = f => .105 - .055 * f;
+    const hw = profile([[-.4, .02], [-.37, .044], [-.28, .052], [-.1, .055], [.1, .045], [.25, .026], [.38, .012]]);
+    const ttip = .16, tle = f => .3 + .01 * f, tte = f => .37 - .02 * f;
+    finish(c, L, () => wingPath(c, L, ttip, tle, tte, { round: .6 }), camo, 'wing', { seed: 52 });
+    finish(c, L, () => wingPath(c, L, tip, le, te, { round: .7 }), camo, 'wing', {
+      seed: 53, le: () => { c.moveTo(-tip * L, le(1) * L); c.lineTo(0, le(0) * L); c.lineTo(tip * L, le(1) * L); },
+      after: () => { rootShadow(c, L, 0, -.12, .1, .052); rafRoundel(c, L, -.34, -.03, .05); rafRoundel(c, L, .34, -.03, .05);
+        for (const s of [-1, 1]) for (const x of [.16, .21]) { c.fillStyle = '#26282a'; c.fillRect(s * x * L - .005 * L, (le(x / tip) - .06) * L, .01 * L, .065 * L); } } // four Hispanos
+    });
+    for (const s of [-1, 1]) lines(c, L, [[s * .07, -.02, s * .45, -.022], [s * .22, te(.47) - .03, s * .44, te(.94) - .025]], .26);
+    finish(c, L, () => bodyPath(c, L, 0, -.4, .38, hw), camo, 'body', { hw: .055, seed: 54, after: () => { exhaust(c, L, -.05, -.32, -.16, .012); exhaust(c, L, .05, -.32, -.16, .012); lines(c, L, [[-.05, -.26, .05, -.26], [-.04, .12, .04, .12]], .22); } });
+    c.fillStyle = shade('#7a6544', -.2); c.beginPath(); c.ellipse(0, .35 * L, .009 * L, .05 * L, 0, 0, TAU); c.fill();
+    glass(c, L, () => { c.beginPath(); c.ellipse(0, -.06 * L, .028 * L, .07 * L, 0, 0, TAU); }, () => { c.strokeStyle = 'rgba(30,30,28,.9)'; c.lineWidth = L * .004; c.beginPath(); c.moveTo(-.03 * L, -.1 * L); c.lineTo(.03 * L, -.1 * L); c.moveTo(-.03 * L, -.03 * L); c.lineTo(.03 * L, -.03 * L); c.stroke(); });
+    spinner(c, L, 0, -.415, .026, '#2e2a26');
+  },
+  // Macchi C.202 Folgore: slim and clean, sand with green 'smoke rings', a white band on the fuselage
+  c202(c, L) {
+    const camo = () => { c.fillStyle = '#c3a66c'; c.fillRect(-L, -L, 2 * L, 2 * L); const R = mulberry32(202); c.strokeStyle = 'rgba(70,84,48,.75)'; c.lineWidth = L * .008; for (let i = 0; i < 70; i++) { c.beginPath(); c.arc((R() - .5) * L, (R() - .5) * L, L * (.012 + R() * .012), 0, TAU); c.stroke(); } };
+    const tip = .46, le = f => -.1 + .025 * f, te = f => .09 - .06 * f;
+    const hw = profile([[-.42, .022], [-.39, .036], [-.3, .043], [-.1, .044], [.1, .034], [.26, .02], [.38, .01]]);
+    finish(c, L, () => wingPath(c, L, .15, f => .3 + .01 * f, f => .37 - .03 * f, { round: .6 }), camo, 'wing', { seed: 55 });
+    finish(c, L, () => wingPath(c, L, tip, le, te, { round: .7 }), camo, 'wing', { seed: 56, after: () => { rootShadow(c, L, 0, -.12, .1, .044); c.fillStyle = 'rgba(240,238,230,.85)'; for (const s of [-1, 1]) { c.save(); c.beginPath(); c.rect(s > 0 ? (tip - .07) * L : -tip * L, -L, .07 * L, 2 * L); c.clip(); wingPath(c, L, tip, le, te, { round: .7 }); c.fill(); c.restore(); } } }); // white wingtips? no: the theatre's white undersides show at the tips
+    for (const s of [-1, 1]) lines(c, L, [[s * .06, -.02, s * .42, -.022], [s * .2, te(.43) - .03, s * .43, te(.93) - .025]], .26);
+    finish(c, L, () => bodyPath(c, L, 0, -.42, .38, hw), camo, 'body', { hw: .044, seed: 57, after: () => { c.fillStyle = '#efece2'; c.fillRect(-L, .18 * L, 2 * L, .035 * L); exhaust(c, L, -.042, -.32, -.16, .011); exhaust(c, L, .042, -.32, -.16, .011); } });
+    glass(c, L, () => { c.beginPath(); c.moveTo(-.022 * L, -.13 * L); c.lineTo(.022 * L, -.13 * L); c.lineTo(.026 * L, -.02 * L); c.lineTo(-.026 * L, -.02 * L); c.closePath(); }, () => { c.strokeStyle = 'rgba(40,42,36,.95)'; c.lineWidth = L * .005; c.beginPath(); c.moveTo(-.03 * L, -.08 * L); c.lineTo(.03 * L, -.08 * L); c.stroke(); });
+    spinner(c, L, 0, -.425, .022, '#3a3a34');
+  },
+  // Savoia-Marchetti SM.79: three engines, the hump behind the cockpit, long tapering wings
+  sm79(c, L) {
+    const camo = () => { c.fillStyle = '#c1a46c'; c.fillRect(-L, -L, 2 * L, 2 * L); const R = mulberry32(79); for (let i = 0; i < 120; i++) { c.fillStyle = 'rgba(80,90,56,.55)'; ell(c, (R() - .5) * L, (R() - .5) * L, L * (.006 + R() * .012), L * (.005 + R() * .01)); c.fill(); } };
+    const tip = .49, ch = f => .2 - .11 * f, le = f => -.09 + .04 * f, te = f => le(f) + ch(f);
+    const hw = profile([[-.42, .024], [-.38, .04], [-.25, .048], [-.12, .056], [.05, .046], [.25, .026], [.42, .011]]);
+    finish(c, L, () => wingPath(c, L, .16, f => .34, f => .41 - .02 * f, { round: .6 }), camo, 'wing', { seed: 58 });
+    finish(c, L, () => wingPath(c, L, tip, le, te, { round: .5 }), camo, 'wing', { seed: 59, after: () => { rootShadow(c, L, 0, -.1, .1, .05); for (const s of [-1, 1]) rootShadow(c, L, s * .2, -.06, .06, .026); } });
+    for (const s of [-1, 1]) {
+      lines(c, L, [[s * .06, -.01, s * .47, .0], [s * .25, te(.51) - .03, s * .46, te(.94) - .02]], .26);
+      const nh = profile([[-.2, .014], [-.18, .026], [-.12, .028], [-.04, .02], [-.01, .008]]);
+      finish(c, L, () => bodyPath(c, L, s * .2, -.2, -.01, nh), camo, 'body', { hw: .028, cx: s * .2, seed: 60 + s });
+      c.fillStyle = '#3a3830'; c.beginPath(); c.ellipse(s * .2 * L, -.2 * L, .026 * L, .01 * L, 0, 0, TAU); c.fill(); spinner(c, L, s * .2, -.205, .012, '#3a3a34');
+    }
+    finish(c, L, () => bodyPath(c, L, 0, -.42, .43, hw), camo, 'body', { hw: .056, seed: 62, after: () => { c.fillStyle = '#efece2'; c.fillRect(-L, .2 * L, 2 * L, .03 * L); c.fillStyle = '#3a3830'; c.fillRect(-L, -L, 2 * L, (1 - .4) * L); } });
+    glass(c, L, () => { c.beginPath(); c.moveTo(-.024 * L, -.3 * L); c.lineTo(.024 * L, -.3 * L); c.lineTo(.026 * L, -.2 * L); c.lineTo(-.026 * L, -.2 * L); c.closePath(); });
+    c.fillStyle = shade('#c1a46c', -.15); c.beginPath(); c.ellipse(0, -.1 * L, .03 * L, .07 * L, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(30,40,46,.8)'; c.fillRect(-.012 * L, -.05 * L, .024 * L, .03 * L); // the hump and its gun position
+    spinner(c, L, 0, -.43, .016, '#3a3a34');
+  },
+  // Junkers Ju 52: three engines, corrugated metal, broad wings with the Junkers flaps; dark green with a white theatre band
+  ju52(c, L) {
+    const a = '#3e4a36', b = '#2e382a', camo = () => splinter(c, L, 52, a, b), corr = (x0, x1, y0, y1) => { c.strokeStyle = 'rgba(0,0,0,.16)'; c.lineWidth = L * .002; c.beginPath(); for (let x = x0; x < x1; x += .012) { c.moveTo(x * L, y0 * L); c.lineTo(x * L, y1 * L); } c.stroke(); };
+    const tip = .48, ch = f => .22 - .1 * f, le = f => -.11 + .04 * f, te = f => le(f) + ch(f);
+    const hw = profile([[-.4, .026], [-.37, .044], [-.25, .05], [0, .05], [.2, .034], [.42, .012]]);
+    finish(c, L, () => wingPath(c, L, .17, f => .32, f => .41, { round: .3 }), camo, 'wing', { seed: 63 });
+    finish(c, L, () => wingPath(c, L, tip, le, te, { round: .4 }), camo, 'wing', { seed: 64, after: () => { c.save(); wingPath(c, L, tip, le, te, { round: .4 }); c.clip(); c.strokeStyle = 'rgba(0,0,0,.14)'; c.lineWidth = L * .002; c.beginPath(); for (let y = -.11; y < .12; y += .01) { c.moveTo(-L, y * L); c.lineTo(L, y * L); } c.stroke(); c.restore(); rootShadow(c, L, 0, -.1, .1, .05); for (const s of [-1, 1]) { rootShadow(c, L, s * .21, -.08, .05, .024); cross(c, L, s * .38, -.02, .035); } } });
+    for (const s of [-1, 1]) { c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(s > 0 ? .05 * L : -tip * L, (te(.5) + .004) * L, (tip - .05) * L, .012 * L); } // the separate flaps behind the wing
+    for (const s of [-1, 1]) { const nh = profile([[-.2, .012], [-.18, .026], [-.12, .028], [0, .02], [.04, .008]]); finish(c, L, () => bodyPath(c, L, s * .21, -.2, .04, nh), camo, 'body', { hw: .028, cx: s * .21, seed: 65 + s }); spinner(c, L, s * .21, -.205, .012, '#2e2a26'); }
+    finish(c, L, () => bodyPath(c, L, 0, -.4, .42, hw), camo, 'body', { hw: .05, seed: 67, after: () => { corr(-.05, .05, -.2, .4); c.fillStyle = '#e6e4dc'; c.fillRect(-L, .22 * L, 2 * L, .04 * L); c.fillStyle = '#2a2a26'; c.fillRect(-L, -L, 2 * L, (1 - .37) * L); } });
+    glass(c, L, () => { c.beginPath(); c.moveTo(-.03 * L, -.32 * L); c.lineTo(.03 * L, -.32 * L); c.lineTo(.034 * L, -.26 * L); c.lineTo(-.034 * L, -.26 * L); c.closePath(); });
+    spinner(c, L, 0, -.41, .016, '#2e2a26');
+  },
+  // Messerschmitt Me 323 Gigant: a glider given six engines; a high wing braced by struts, a fuselage like a barn
+  me323(c, L) {
+    const a = '#3c4834', b = '#2c3628', camo = () => splinter(c, L, 323, a, b);
+    const tip = .49, le = f => -.15 + .02 * f, te = f => .02 - .02 * f;
+    const hw = profile([[-.44, .04], [-.4, .066], [-.3, .072], [.1, .07], [.3, .04], [.44, .014]]);
+    finish(c, L, () => wingPath(c, L, .18, f => .36, f => .44 - .02 * f, { round: .3 }), camo, 'wing', { seed: 68 });
+    finish(c, L, () => bodyPath(c, L, 0, -.44, .44, hw), camo, 'body', { hw: .072, seed: 69, after: () => { c.fillStyle = '#e6e4dc'; c.fillRect(-L, .24 * L, 2 * L, .04 * L); lines(c, L, [[0, -.44, 0, -.36]], .4); } }); // the clamshell nose doors
+    for (const s of [-1, 1]) { c.strokeStyle = '#2a2e26'; c.lineWidth = L * .006; c.beginPath(); c.moveTo(s * .06 * L, .0); c.lineTo(s * .2 * L, -.06 * L); c.stroke(); } // the wing struts
+    finish(c, L, () => wingPath(c, L, tip, le, te, { round: .3 }), camo, 'wing', { seed: 70, after: () => { rootShadow(c, L, 0, -.15, .02, .07); for (const x of [-.36, -.24, -.12, .12, .24, .36]) rootShadow(c, L, x, -.14, .0, .02); cross(c, L, -.44, -.07, .03); cross(c, L, .44, -.07, .03); } });
+    for (const x of [-.36, -.24, -.12, .12, .24, .36]) { const nh = profile([[-.22, .01], [-.2, .02], [-.14, .022], [-.06, .018], [-.02, .008]]); finish(c, L, () => bodyPath(c, L, x, -.22, -.02, nh), camo, 'body', { hw: .022, cx: x, seed: 71 + x * 10 }); spinner(c, L, x, -.222, .01, '#2e2a26'); }
+    glass(c, L, () => { c.beginPath(); c.moveTo(-.02 * L, -.3 * L); c.lineTo(.02 * L, -.3 * L); c.lineTo(.022 * L, -.24 * L); c.lineTo(-.022 * L, -.24 * L); c.closePath(); });
+  },
+  // Messerschmitt Me 262: the jet. Swept wings, two turbines slung beneath, a shark's nose with four cannon
+  me262(c, L) {
+    const camo = () => { c.fillStyle = '#6e7458'; c.fillRect(-L, -L, 2 * L, 2 * L); const R = mulberry32(262); for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(70,66,58,.7)'; ell(c, (R() - .5) * L, (R() - .5) * L, L * (.03 + R() * .05), L * (.02 + R() * .03)); c.fill(); } };
+    const tip = .48, le = f => -.06 + .13 * f, te = f => .1 + .03 * f;
+    const hw = profile([[-.44, .006], [-.4, .026], [-.3, .04], [-.1, .042], [.15, .03], [.32, .016], [.42, .008]]);
+    finish(c, L, () => wingPath(c, L, .16, f => .33 + .05 * f, f => .41 + .02 * f, { round: .3 }), camo, 'wing', { seed: 72 });
+    finish(c, L, () => wingPath(c, L, tip, le, te, { round: .4 }), camo, 'wing', { seed: 73, after: () => { rootShadow(c, L, 0, -.06, .12, .042); cross(c, L, -.36, .1, .035); cross(c, L, .36, .1, .035); } });
+    for (const s of [-1, 1]) { const nh = profile([[-.16, .022], [-.14, .03], [0, .03], [.12, .024], [.16, .012]]); finish(c, L, () => bodyPath(c, L, s * .2, -.16, .16, nh), () => { c.fillStyle = '#5c6248'; c.fillRect(-L, -L, 2 * L, 2 * L); }, 'body', { hw: .03, cx: s * .2, seed: 74 + s }); c.fillStyle = '#1a1a18'; c.beginPath(); c.ellipse(s * .2 * L, -.158 * L, .02 * L, .007 * L, 0, 0, TAU); c.fill(); }
+    finish(c, L, () => bodyPath(c, L, 0, -.44, .42, hw), camo, 'body', { hw: .042, seed: 76, after: () => { c.fillStyle = '#1a1a18'; for (const x of [-.012, -.004, .004, .012]) c.fillRect((x - .002) * L, -.36 * L, .004 * L, .02 * L); } });
+    glass(c, L, () => { c.beginPath(); c.ellipse(0, -.1 * L, .022 * L, .06 * L, 0, 0, TAU); });
+  },
+  // the V-1: a stubby cigar with short wings, its pulse jet riding on its back
+  v1(c, L) {
+    const col = () => { c.fillStyle = '#6e7466'; c.fillRect(-L, -L, 2 * L, 2 * L); };
+    finish(c, L, () => wingPath(c, L, .14, f => .32, f => .38, { round: 0 }), col, 'wing', { seed: 80 });
+    finish(c, L, () => wingPath(c, L, .26, f => -.02, f => .07, { round: .1 }), col, 'wing', { seed: 81 });
+    finish(c, L, () => bodyPath(c, L, 0, -.44, .32, profile([[-.44, .01], [-.4, .04], [-.2, .055], [.2, .05], [.32, .02]])), col, 'body', { hw: .055, seed: 82, after: () => { c.fillStyle = '#7a4a2a'; c.fillRect(-L, -L, 2 * L, (1 - .38) * L); } });
+    finish(c, L, () => bodyPath(c, L, 0, .02, .48, profile([[.02, .02], [.06, .03], [.4, .028], [.48, .024]])), () => { c.fillStyle = '#4a4c44'; c.fillRect(-L, -L, 2 * L, 2 * L); }, 'body', { hw: .03, seed: 83 });
+    c.fillStyle = '#16161a'; c.beginPath(); c.ellipse(0, .48 * L, .022 * L, .006 * L, 0, 0, TAU); c.fill();
+  },
   // Focke-Wulf Fw 190 A: the radial engine in a tight round cowling, a wide-track wing, a blown canopy; grey splinter
   fw190(c, L) {
     const a = '#4c544c', b = '#7b7984', camo = () => splinter(c, L, 190, a, b);

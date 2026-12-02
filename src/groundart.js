@@ -6,6 +6,12 @@
    and still be hard to hit. Units are game units; the painters work at any scale. */
 
 const GA = {}; // the painted canvases, by kind and scale
+let gaTheme = 'green'; // what the earth looks like where the painting is done: 'green' or 'sand'
+const THEMES = {
+  green: { berm: '#58603f', patch: ['rgba(122,104,72,.55)', 'rgba(70,84,46,.6)'], speck: ['rgba(40,52,26,.5)', 'rgba(130,140,86,.45)', 'rgba(150,130,92,.35)', 'rgba(24,28,16,.4)'], floor: '#4b4535', net: 'rgba(58,72,40,.62)', netd: ['rgba(110,118,70,.5)', 'rgba(40,50,28,.55)'] },
+  sand: { berm: '#bba070', patch: ['rgba(150,120,80,.5)', 'rgba(222,198,150,.55)'], speck: ['rgba(120,96,60,.45)', 'rgba(232,212,170,.4)', 'rgba(170,140,96,.4)', 'rgba(90,70,44,.3)'], floor: '#8c7350', net: 'rgba(168,140,96,.66)', netd: ['rgba(200,176,130,.5)', 'rgba(120,96,64,.5)'] }
+};
+const TH = () => THEMES[gaTheme] || THEMES.green;
 // a canvas hw x hh units either side of its centre, painted by paint(c) with c in units
 function gaSprite(key, hw, hh, k, paint) {
   const id = key + ':' + k.toFixed(3);
@@ -43,9 +49,9 @@ function berm(c, R, r0, r1) { // earth thrown up round a pit, turfed over: lit o
   const seed = R() * 1e6, out = () => wobble(c, mulberry32(seed), r1, .05), inn = () => wobble(c, mulberry32(seed + 1), r0, .025);
   const both = () => { out(); const p = new Path2D(); void p; };
   c.save(); out(); c.clip();
-  c.fillStyle = '#58603f'; c.fillRect(-r1, -r1, 2 * r1, 2 * r1);
-  for (let i = 0; i < 26; i++) { c.fillStyle = R() < .55 ? 'rgba(122,104,72,.55)' : 'rgba(70,84,46,.6)'; ell(c, (R() - .5) * 2 * r1, (R() - .5) * 2 * r1, 2 + R() * 5, 1.5 + R() * 3.5); c.fill(); } // bare earth and thicker grass
-  speckle(c, R, Math.round(r1 * r1 * 1.4), .45, ['rgba(40,52,26,.5)', 'rgba(130,140,86,.45)', 'rgba(150,130,92,.35)', 'rgba(24,28,16,.4)'], Object.assign(() => out(), { r: r1 }));
+  const th = TH(); c.fillStyle = th.berm; c.fillRect(-r1, -r1, 2 * r1, 2 * r1);
+  for (let i = 0; i < 26; i++) { c.fillStyle = th.patch[R() < .55 ? 0 : 1]; ell(c, (R() - .5) * 2 * r1, (R() - .5) * 2 * r1, 2 + R() * 5, 1.5 + R() * 3.5); c.fill(); } // bare earth and thicker grass
+  speckle(c, R, Math.round(r1 * r1 * 1.4), .45, th.speck, Object.assign(() => out(), { r: r1 }));
   c.fillStyle = litGrad(c, r1, .42); c.fillRect(-r1, -r1, 2 * r1, 2 * r1); // the outer slope
   inn(); c.save(); c.clip(); c.fillStyle = litGrad(c, r1, .5, true); c.fillRect(-r1, -r1, 2 * r1, 2 * r1); c.restore(); // the inner slope faces the other way
   c.restore();
@@ -86,11 +92,11 @@ function shellRack(c, x, y, a, n) { // shells standing ready, brass with grey ti
 function camoNet(c, R, x, y, rx, ry, a) { // a net with scrim, thrown over part of a position
   c.save(); c.translate(x, y); c.rotate(a);
   const pts = []; for (let i = 0; i < 12; i++) { const t = i / 12 * TAU, d = .75 + R() * .4; pts.push(Math.cos(t) * rx * d, Math.sin(t) * ry * d); }
-  c.fillStyle = 'rgba(58,72,40,.62)'; poly(c, pts); c.fill();
+  c.fillStyle = TH().net; poly(c, pts); c.fill();
   c.save(); poly(c, pts); c.clip();
   c.strokeStyle = 'rgba(20,26,14,.45)'; c.lineWidth = .18; c.beginPath();
   for (let d = -rx - ry; d < rx + ry; d += 1.1) { c.moveTo(d, -ry); c.lineTo(d + ry * 2, ry); c.moveTo(d, ry); c.lineTo(d + ry * 2, -ry); } c.stroke();
-  for (let i = 0; i < 14; i++) { c.fillStyle = R() < .5 ? 'rgba(110,118,70,.5)' : 'rgba(40,50,28,.55)'; ell(c, (R() - .5) * rx * 1.6, (R() - .5) * ry * 1.6, .6 + R() * 1.2, .4 + R() * .8); c.fill(); }
+  for (let i = 0; i < 14; i++) { c.fillStyle = TH().netd[R() < .5 ? 0 : 1]; ell(c, (R() - .5) * rx * 1.6, (R() - .5) * ry * 1.6, .6 + R() * 1.2, .4 + R() * .8); c.fill(); }
   c.restore(); c.restore();
 }
 function concrete(c, path, r, R, base) { // a cast concrete surface: shuttering marks, stains, lit from the top left
@@ -108,7 +114,7 @@ function paintFlakPit(c) {
   const R = mulberry32(2038);
   c.fillStyle = 'rgba(10,14,8,.22)'; ell(c, 1.5, 2, 20.5, 20.5); c.fill();
   berm(c, R, 11.5, 19.5);
-  c.fillStyle = '#4b4535'; ell(c, 0, 0, 11.6, 11.6); c.fill();
+  c.fillStyle = TH().floor; ell(c, 0, 0, 11.6, 11.6); c.fill();
   speckle(c, R, 140, .5, ['rgba(90,80,60,.6)', 'rgba(30,26,20,.4)', 'rgba(120,110,80,.35)'], Object.assign(() => { c.beginPath(); c.arc(0, 0, 11.5, 0, TAU); }, { r: 12 }));
   c.fillStyle = 'rgba(0,0,0,.28)'; ringPath(c, 9.5, 11.6); c.fill(); // the shadow of the wall on the floor
   sandbags(c, R, 12.2, 26, 3.2, 1.9);
@@ -419,4 +425,124 @@ function drawNets(o, k) {
   cx.fillStyle = 'rgba(200,190,150,.75)';
   for (const off of [0, 3.5]) { const n = 120; for (let i = 0; i < n; i++) { const t = i / n * TAU; const x = Math.cos(t) * (a + off), y = Math.sin(t) * (b + off) * (Math.abs(Math.cos(t)) > .9 ? 1 : 1); if (Math.cos(t) > .82) continue; ell(cx, x, y, .7, .7); cx.fill(); } } // open at the bow
   cx.restore();
+}
+
+/* ---------- vehicles: tanks, trucks, half-tracks (bow to the right) ---------- */
+const VPAL = {
+  sand: { body: '#c2a468', dark: '#8e7444', stripe: null, canvas: '#b39a6a' },
+  green: { body: '#a99158', dark: '#6e5e38', stripe: '#56643a', canvas: '#7d7a58' }
+};
+function tracks(c, L, B, w) { // two tracks along the sides, their links
+  for (const s of [-1, 1]) {
+    const y = s * (B / 2 - w / 2);
+    c.fillStyle = '#2c2a26'; rr(c, -L / 2, y - w / 2, L, w, w * .45); c.fill();
+    c.strokeStyle = 'rgba(120,112,96,.5)'; c.lineWidth = .3; c.beginPath(); for (let x = -L / 2 + .8; x < L / 2; x += 1.2) { c.moveTo(x, y - w / 2 + .3); c.lineTo(x, y + w / 2 - .3); } c.stroke();
+    c.fillStyle = 'rgba(255,255,240,.12)'; c.fillRect(-L / 2 + 1, y - w / 2, L - 2, w * .25);
+  }
+}
+function camoStripes(c, L, B, col, R) { if (!col) return; c.fillStyle = col; for (let i = 0; i < 6; i++) { const x = -L / 2 + R() * L; c.beginPath(); c.moveTo(x, -B); c.bezierCurveTo(x + 3, -B / 3, x - 3, B / 3, x + 2, B); c.lineTo(x + 2 + 1.6 + R() * 1.4, B); c.bezierCurveTo(x - 1.4, B / 3, x + 4.4, -B / 3, x + 1.6 + R(), -B); c.fill(); } }
+function paintTankHull(c, L, B, pal, tiger) {
+  const R = mulberry32(L * 3 + (tiger ? 9 : 1)), tw = B * .26;
+  c.fillStyle = 'rgba(0,0,0,.3)'; rr(c, -L / 2 + 1.5, -B / 2 + 2, L, B, 2); c.fill();
+  tracks(c, L, B, tw);
+  const hb = () => { c.beginPath(); rr(c, -L / 2 + .5, -B / 2 + tw * .75, L - 1, B - tw * 1.5, 1.4); };
+  c.save(); hb(); c.clip(); c.fillStyle = pal.body; c.fillRect(-L, -B, 2 * L, 2 * B); camoStripes(c, L, B, pal.stripe, R);
+  c.fillStyle = litGrad(c, L / 2, .25); c.fillRect(-L, -B, 2 * L, 2 * B);
+  c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(L * .32, -B, 1, 2 * B); // the glacis plate
+  c.strokeStyle = 'rgba(30,24,14,.45)'; c.lineWidth = .3; for (let x = -L * .45; x < -L * .2; x += 1.1) { c.beginPath(); c.moveTo(x, -B * .22); c.lineTo(x, B * .22); c.stroke(); } // the engine grilles
+  c.restore(); hb(); c.strokeStyle = 'rgba(20,16,10,.7)'; c.lineWidth = .4; c.stroke();
+  c.fillStyle = pal.dark; ell(c, L * .38, -B * .2, 1.2, 1.2); c.fill(); ell(c, L * .38, B * .2, 1.2, 1.2); c.fill(); // the drivers' hatches
+  if (!tiger) { c.fillStyle = '#5a5244'; for (let i = 0; i < 3; i++) c.fillRect(-L * .5 + .2, -B * .25 + i * 2.2, 1.4, 1.6); } // jerrycans on the back
+  c.fillStyle = '#3a342a'; c.fillRect(L * .44, -B * .32, 1.2, B * .64); // spare track links on the bow
+}
+function paintTruck(c, L, B, pal, tanker) {
+  c.fillStyle = 'rgba(0,0,0,.3)'; rr(c, -L / 2 + 1, -B / 2 + 1.4, L, B, 1.5); c.fill();
+  c.fillStyle = '#26241f'; for (const x of [L * .32, -L * .1, -L * .3]) for (const s of [-1, 1]) c.fillRect(x - 1.4, s * B / 2 - (s > 0 ? 1.1 : 0), 2.8, 1.1); // the wheels
+  if (tanker) { c.fillStyle = '#7a7a70'; rr(c, -L * .5, -B * .42, L * .66, B * .84, B * .42); c.fill(); c.fillStyle = litGrad(c, L / 2, .3); c.fill(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = .3; c.stroke(); }
+  else { c.fillStyle = pal.canvas; rr(c, -L * .5, -B * .45, L * .68, B * .9, 1); c.fill(); c.strokeStyle = 'rgba(40,30,20,.45)'; c.lineWidth = .35; for (let x = -L * .44; x < L * .16; x += 2.6) { c.beginPath(); c.moveTo(x, -B * .45); c.lineTo(x, B * .45); c.stroke(); } c.fillStyle = litGrad(c, L / 2, .25); rr(c, -L * .5, -B * .45, L * .68, B * .9, 1); c.fill(); }
+  c.fillStyle = pal.body; rr(c, L * .2, -B * .4, L * .3, B * .8, 1.2); c.fill(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = .3; c.stroke();
+  c.fillStyle = 'rgba(30,40,46,.85)'; c.fillRect(L * .26, -B * .32, 1.2, B * .64); // the windscreen
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(L * .36, -B * .3, .4, B * .6);
+}
+function paintHalftrack(c, L, B, pal) {
+  const R = mulberry32(7);
+  c.fillStyle = 'rgba(0,0,0,.3)'; rr(c, -L / 2 + 1.5, -B / 2 + 1.8, L, B, 1.5); c.fill();
+  c.save(); c.beginPath(); c.rect(-L / 2, -B, L * .7, 2 * B); c.clip(); tracks(c, L, B, B * .28); c.restore();
+  c.fillStyle = '#26241f'; for (const s of [-1, 1]) c.fillRect(L * .3, s * B / 2 - (s > 0 ? 1.6 : 0), 3.4, 1.6);
+  c.fillStyle = pal.body; rr(c, -L * .48, -B * .36, L * .96, B * .72, 1.2); c.fill(); camoStripes(c, L, B * .7, pal.stripe, R);
+  c.fillStyle = litGrad(c, L / 2, .25); rr(c, -L * .48, -B * .36, L * .96, B * .72, 1.2); c.fill();
+  c.fillStyle = pal.dark; rr(c, -L * .44, -B * .3, L * .62, B * .6, 1); c.fill(); // the open platform for the gun
+  c.fillStyle = pal.body; rr(c, L * .2, -B * .32, L * .28, B * .64, 1); c.fill(); c.fillStyle = 'rgba(30,40,46,.85)'; c.fillRect(L * .22, -B * .26, 1, B * .52);
+  c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = .35; rr(c, -L * .48, -B * .36, L * .96, B * .72, 1.2); c.stroke();
+}
+// the turret, turned to aim each frame: a Panzer IV with its long 7.5 cm, or a Tiger's 8.8
+function drawTankTurret(o, k, tiger, pal, pos) { // k may include the drawing scale; pos undoes it for the position
+  const L = GK[o.kind].L, rc = o.recoil || 0, ps = pos || 1;
+  cx.save(); cx.translate(o.x * k * ps, o.y * k * ps); cx.rotate(o.aim); cx.scale(k, k);
+  const tl = tiger ? L * .42 : L * .38, tb = tiger ? GK[o.kind].B * .62 : GK[o.kind].B * .56;
+  cx.fillStyle = 'rgba(0,0,0,.35)'; rr(cx, -tl / 2 + 1.2, -tb / 2 + 1.5, tl, tb, 2); cx.fill();
+  cx.fillStyle = '#2a2822'; cx.fillRect(tl / 2 - 1 - rc * 3, -.9, L * (tiger ? .62 : .58), 1.8); cx.fillRect(tl / 2 - 1 + L * (tiger ? .62 : .58) - 2.4 - rc * 3, -1.4, 2.4, 2.8); // the gun and its muzzle brake
+  cx.fillStyle = pal.body; rr(cx, -tl / 2, -tb / 2, tl, tb, tiger ? 2.4 : 1.8); cx.fill();
+  cx.fillStyle = litGrad(cx, tl / 2, .3); rr(cx, -tl / 2, -tb / 2, tl, tb, tiger ? 2.4 : 1.8); cx.fill();
+  cx.strokeStyle = 'rgba(20,16,10,.7)'; cx.lineWidth = .4; cx.stroke();
+  if (!tiger) { cx.fillStyle = pal.dark; cx.fillRect(-tl / 2 - 1.4, -tb / 2 - .6, tl * .9, .9); cx.fillRect(-tl / 2 - 1.4, tb / 2 - .3, tl * .9, .9); } // the side skirts round the turret
+  cx.fillStyle = pal.dark; ell(cx, -tl * .22, tiger ? -tb * .2 : 0, 2, 2); cx.fill(); cx.fillStyle = 'rgba(255,255,240,.3)'; ell(cx, -tl * .22 - .5, (tiger ? -tb * .2 : 0) - .5, .8, .8); cx.fill(); // the commander's cupola
+  cx.restore();
+}
+
+/* ---------- a V-1 site: the launching ramp, its building like a ski laid on its side ---------- */
+function paintRamp(c) {
+  const R = mulberry32(1944);
+  c.fillStyle = 'rgba(40,30,20,.35)'; ell(c, 34, 0, 18, 9); c.fill(); // the ground scorched at the end of the ramp
+  // the ramp: two concrete walls rising toward the launch end, the rails between them
+  c.fillStyle = 'rgba(0,0,0,.35)'; poly(c, [-36, -5, 34, -3.5, 36, 7, -34, 7]); c.fill();
+  const ramp = () => { c.beginPath(); c.moveTo(-36, -6); c.lineTo(34, -4); c.lineTo(34, 4); c.lineTo(-36, 6); c.closePath(); };
+  concrete(c, ramp, 38, R, '#9a968c'); ramp(); c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = .5; c.stroke();
+  c.fillStyle = '#5a5850'; c.beginPath(); c.moveTo(-34, -2.6); c.lineTo(34, -1.6); c.lineTo(34, 1.6); c.lineTo(-34, 2.6); c.closePath(); c.fill();
+  c.strokeStyle = '#2a2824'; c.lineWidth = .5; c.beginPath(); c.moveTo(-34, -1.1); c.lineTo(34, -.7); c.moveTo(-34, 1.1); c.lineTo(34, .7); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = .3; for (let x = -32; x < 34; x += 4) { c.beginPath(); c.moveTo(x, -5.5); c.lineTo(x, 5.5); c.stroke(); } // the sections
+  // the steam generator block at the foot of the ramp
+  c.save(); c.translate(-42, 0); const blk = () => { c.beginPath(); rr(c, -7, -8, 14, 16, 2); }; c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(-5, -6, 15, 17); concrete(c, blk, 10, R, '#8e8a80'); blk(); c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = .4; c.stroke(); c.fillStyle = '#4a4842'; ell(c, 0, 0, 3, 3); c.fill(); c.restore();
+}
+function paintSki(c) { // the storage building, curved like a ski, under a camouflage net
+  const R = mulberry32(21);
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.moveTo(-24, -1); c.lineTo(18, -1); c.quadraticCurveTo(30, -1, 30, 12); c.lineTo(25, 12); c.quadraticCurveTo(25, 7, 18, 8); c.lineTo(-22, 8); c.closePath(); c.fill();
+  const sk = () => { c.beginPath(); c.moveTo(-26, -4); c.lineTo(16, -4); c.quadraticCurveTo(28, -4, 28, 9); c.lineTo(22, 9); c.quadraticCurveTo(22, 3, 16, 4); c.lineTo(-26, 4); c.closePath(); };
+  concrete(c, sk, 30, R, '#958f82'); sk(); c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = .4; c.stroke();
+  camoNet(c, R, -6, 0, 14, 5, 0);
+}
+
+/* ---------- the Atlantic Wall: a casemate facing the sea, a Tobruk pit ---------- */
+function paintCasemate(c) {
+  const R = mulberry32(669);
+  c.fillStyle = 'rgba(10,14,8,.3)'; poly(c, [-14, -14, 12, -14, 22, -22, 26, -18, 18, -8, 18, 12, 26, 22, 22, 26, 12, 18, -14, 18]); c.fill();
+  // earth heaped over the back and sides
+  c.save(); c.fillStyle = TH().berm; ell(c, -6, 0, 22, 20); c.fill(); speckle(c, R, 300, .5, TH().speck, Object.assign(() => { c.beginPath(); c.ellipse(-6, 0, 22, 20, 0, 0, TAU); }, { r: 22 })); c.fillStyle = litGrad(c, 22, .35); ell(c, -6, 0, 22, 20); c.fill(); c.restore();
+  // the concrete: a thick roof, wing walls splayed out either side of the embrasure, facing +x
+  const box = () => { c.beginPath(); c.moveTo(-14, -14); c.lineTo(12, -14); c.lineTo(20, -22); c.lineTo(23, -19); c.lineTo(16, -10); c.lineTo(16, 10); c.lineTo(23, 19); c.lineTo(20, 22); c.lineTo(12, 14); c.lineTo(-14, 14); c.closePath(); };
+  concrete(c, box, 24, R, '#9a968a'); box(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = .5; c.stroke();
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-14, 12, 28, 2); c.fillRect(12, -14, 2, 28);
+  c.fillStyle = '#1e1c18'; c.fillRect(14, -6, 3, 12); // the embrasure
+  camoNet(c, R, -6, -8, 9, 5, .2);
+}
+function paintTobruk(c) {
+  const R = mulberry32(58);
+  c.fillStyle = 'rgba(0,0,0,.3)'; ell(c, 1, 1.4, 9.5, 9.5); c.fill();
+  c.save(); c.fillStyle = TH().berm; ell(c, 0, 0, 9.5, 9.5); c.fill(); c.restore();
+  const ring = () => { c.beginPath(); c.arc(0, 0, 6.5, 0, TAU); }; concrete(c, ring, 7, R, '#9a968a'); ring(); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = .4; c.stroke();
+  c.fillStyle = '#26241f'; ell(c, 0, 0, 3.4, 3.4); c.fill();
+}
+// a fuel dump: drums in rows under a net
+function paintDump(c) {
+  const R = mulberry32(200);
+  c.fillStyle = 'rgba(0,0,0,.25)'; ell(c, 1.5, 2, 15, 11); c.fill();
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { if (R() < .12) continue; const x = -11 + i * 3.6 + (j % 2) * 1.8, y = -7 + j * 3.4; c.fillStyle = 'rgba(0,0,0,.35)'; ell(c, x + .5, y + .6, 1.6, 1.6); c.fill(); c.fillStyle = R() < .5 ? '#4e5a3a' : '#6c5a3a'; ell(c, x, y, 1.6, 1.6); c.fill(); c.fillStyle = 'rgba(255,255,230,.3)'; ell(c, x - .5, y - .5, .6, .6); c.fill(); }
+  camoNet(c, R, 2, -2, 10, 6, .4);
+}
+// a landing craft: a blunt grey box, its ramp up at the bow, men packed in
+function paintLcvp(c, L, B) {
+  c.fillStyle = 'rgba(0,8,16,.3)'; rr(c, -L / 2 + 1, -B / 2 + 1.2, L, B, 1.5); c.fill();
+  c.fillStyle = '#6a7276'; rr(c, -L / 2, -B / 2, L, B, 1.5); c.fill(); c.fillStyle = litGrad(c, L / 2, .25); c.fill(); c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = .35; c.stroke();
+  c.fillStyle = '#4c5458'; c.fillRect(L / 2 - 2.2, -B / 2 + .6, 1.6, B - 1.2);
+  c.fillStyle = '#5d5f48'; for (let i = 0; i < 12; i++) { ell(c, -L * .34 + (i % 6) * L * .1, (i < 6 ? -1 : 1) * B * .18, .7, .7); c.fill(); } // helmets
 }

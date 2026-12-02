@@ -254,7 +254,118 @@ Object.assign(MISSIONS, {
     final: [2, 'ground', null, 0, {}, 'TIRPITZ', 'Silence her guns']
   }
 });
+/* ===================== North Africa =====================
+   The desert ground: the sea, the coast at D 1.25 with Tobruk's harbour at X 120, then sand, escarpments, wadis,
+   and the road running inland (X 150 to 270). */
+const col = (t0, n, gap, kinds, o) => Array.from({ length: n }, (_, i) => [t0 + i * gap, kinds[i % kinds.length], 'road', Object.assign({ off: (i % 2 ? 5 : -5), v: o.v, tgt: true }, o.x || {})]);
+Object.assign(MISSIONS, {
+  naf1: {
+    camp: 'naf', name: 'The Coast Road', date: 'November 1941', where: 'Cyrenaica', tags: ['NOVEMBER 1941', 'OPERATION CRUSADER', 'THE ROAD'],
+    brief: ['Rommel\'s supplies come up one road, from the ports to the front. Today a long column is on it: trucks, fuel bowsers, a few tanks, and flak riding with them.',
+      'Go down the road and destroy twelve vehicles. The fuel goes up like a bomb, and takes what is beside it. At the end of the road is the dump they are filling.'],
+    start: { text: 'DOWN THE ROAD', sub: 'November 1941 · Cyrenaica' },
+    route: { d0: 1100, dir: 1, world: 'desert' }, scroll: 38, fighter: 'c202', obj: 'strike', need: 12, what: 'VEHICLES DESTROYED', short: 'Too much got through',
+    win: ['The column is burning', 'Smoke all along the road. The front will be short of fuel for a week.'],
+    ground: [
+      [6, 'flak', 70], [9, 'heavy', 300],
+      ...col(8, 6, 3.2, ['truck', 'truck', 'fueltruck', 'halftrack', 'truck', 'tank'], { v: 10 }),
+      [30, 'flak', 290], [33, 'flak', 60],
+      ...col(34, 7, 3, ['truck', 'fueltruck', 'tank', 'truck', 'halftrack', 'truck', 'fueltruck'], { v: -14 }),
+      [55, 'heavy', 50], [58, 'flak37', 310],
+      ...col(58, 7, 3, ['tank', 'truck', 'truck', 'fueltruck', 'halftrack', 'truck', 'tank'], { v: 10 }),
+      [82, 'flak', 80], [85, 'heavy', 300],
+      [99, 'dump', 'road', { off: -46, final: true, grp: 'fin' }], [99, 'dump', 'road', { off: 46, final: true, grp: 'fin' }], [104, 'dump', 'road', { off: -40, final: true, grp: 'fin', hold: { y: 190, T: 999, grp: 'fin' } }],
+      [101, 'flak', 'road', { off: -86, final: true, grp: 'fin' }], [101, 'flak', 'road', { off: 86, final: true, grp: 'fin' }], [103, 'halftrack', 'road', { off: 0, final: true, grp: 'fin' }]
+    ],
+    events: [[52, 'scatter', {}]],
+    waves: [
+      [4, 'v', 'bf109', 4, { x: .5 }], [11, 'four', 'c202', 4, { x: .4 }], [18, 'stukas', 'ju87', 4, {}], [25, 'pass', 'bf109', 4, { side: 1 }],
+      [32, 'sweep', 'c202', 4, { from: -1, red: true }], [40, 'heavy', 'bf110', 2, { rockets: true }], [47, 'four', 'bf109', 4, { x: .6 }],
+      [56, 'stukas', 'ju87', 5, { red: true }], [64, 'rise', 'c202', 4, {}], [72, 'pass', 'bf109', 4, { side: -1 }], [80, 'four', 'c202', 4, { x: .5 }], [88, 'heavy', 'bf110', 2, { rockets: true }]
+    ],
+    final: [101, 'ground', null, 0, {}, 'THE FUEL DUMP', 'Drums by the thousand, under nets']
+  },
+  naf2: {
+    camp: 'naf', name: 'The Tobruk Run', date: 'August 1941', where: 'Off the Libyan coast', tags: ['AUGUST 1941', 'TOBRUK', 'CONVOY'],
+    brief: ['Tobruk is besieged, and everything its garrison needs comes in by sea, on the run from Alexandria. Two colliers and a destroyer are making the run in daylight.',
+      'Keep the Stukas and the Italian torpedo bombers off them until they reach the harbour. The Regia Marina has fast boats out as well.'],
+    start: { text: 'CONVOY ESCORT', sub: 'August 1941 · the Tobruk run' },
+    route: { d0: -3300, dir: 1, world: 'desert' }, scroll: 30, fighter: 'bf109', obj: 'convoy',
+    win: ['Into Tobruk', 'The ships are alongside in the harbour. The garrison eats, and fights on.'],
+    waves: [
+      [7, 'divebomb', 'ju87', 3, {}], [13, 'torp', 'sm79', 2, { from: -1, y: 170 }], [19, 'four', 'bf109', 4, { x: .5 }], [25, 'divebomb', 'ju87', 4, { red: true }],
+      [31, 'torp', 'sm79', 3, { from: 1, y: 240 }], [38, 'block', 'ju88', 3, { bomb: true }], [44, 'pass', 'c202', 4, { side: 1 }],
+      [56, 'divebomb', 'ju87', 4, {}], [62, 'torp', 'sm79', 2, { from: -1, y: 150 }], [63, 'torp', 'sm79', 2, { from: 1, y: 280 }],
+      [71, 'four', 'c202', 4, { x: .4, red: true }], [78, 'divebomb', 'ju87', 5, {}], [86, 'torp', 'sm79', 3, { from: -1, y: 210 }]
+    ],
+    events: [[49, 'mas', { n: 3 }]],
+    final: [96, 'stukafinal', 'ju87', 10, {}, 'THE STUKA PARADE', 'Ten Stukas, one after another']
+  },
+  naf3: {
+    camp: 'naf', name: 'El Alamein', date: '24 October 1942', where: 'The Alamein line', tags: ['24 OCTOBER 1942', 'EL ALAMEIN', 'THE 88s'],
+    brief: ['The battle has begun. The armour is trying to break through the minefields, and the 88s dug in behind them are killing tanks at two miles.',
+      'Knock out six of the 88 batteries. They will turn on you as soon as you are in range. The weather has been threatening all morning.'],
+    start: { text: 'OVER THE LINE', sub: '24 October 1942 · El Alamein' },
+    route: { d0: 2400, dir: 1, world: 'desert' }, scroll: 34, fighter: 'bf109', obj: 'strike', need: 6, what: '88s KNOCKED OUT', short: 'Too many 88s left firing',
+    win: ['The 88s are silent', 'The armour is through the gap. It is the beginning of the end in Africa.'],
+    ground: [
+      [6, 'flak', 90], [10, 'heavy', 250, { tgt: true }], [14, 'tank', 120, { hd: -Math.PI / 2, v: 6 }], [16, 'flak37', 320],
+      [20, 'heavy', 80, { tgt: true }], [24, 'halftrack', 'road', { off: 6, v: -10 }], [27, 'tank', 260, { hd: -Math.PI / 2, v: 6 }],
+      [31, 'heavy', 300, { tgt: true }], [34, 'flak', 60], [38, 'tank', 200, { hd: -Math.PI / 2, v: 6 }], [41, 'heavy', 110, { tgt: true }], [44, 'flak', 280],
+      [48, 'dump', 330], [52, 'heavy', 240, { tgt: true }], [55, 'flak37', 70], [58, 'tank', 150, { hd: -Math.PI / 2, v: 6 }], [62, 'heavy', 60, { tgt: true }],
+      [66, 'halftrack', 'road', { off: -6, v: -10 }], [70, 'heavy', 290, { tgt: true }], [74, 'flak', 180], [78, 'heavy', 130, { tgt: true }], [82, 'tank', 260, { hd: -Math.PI / 2, v: 6 }],
+      [86, 'heavy', 220, { tgt: true }],
+      [99, 'tank', 120, { hd: -Math.PI / 2, final: true, grp: 'fin' }], [101, 'tank', 240, { hd: -Math.PI / 2, final: true, grp: 'fin' }], [103, 'tank', 180, { hd: -Math.PI / 2, final: true, grp: 'fin' }],
+      [97, 'halftrack', 80, { hd: -Math.PI / 2, final: true, grp: 'fin' }], [97, 'halftrack', 290, { hd: -Math.PI / 2, final: true, grp: 'fin' }], [104, 'heavy', 300, { final: true, grp: 'fin', hold: { y: 170, T: 999, grp: 'fin' } }]
+    ],
+    events: [[46, 'storm', { T: 20 }]],
+    waves: [
+      [4, 'v', 'bf109', 4, { x: .5 }], [10, 'stukas', 'ju87', 4, {}], [17, 'four', 'bf109', 4, { x: .4 }], [24, 'heavy', 'bf110', 2, { rockets: true }],
+      [31, 'pass', 'c202', 4, { side: 1, red: true }], [38, 'stukas', 'ju87', 5, {}], [45, 'rise', 'bf109', 4, {}], [54, 'hunt', 'bf109', 3, {}],
+      [62, 'four', 'c202', 4, { x: .6 }], [69, 'stukas', 'ju87', 5, { red: true }], [76, 'pass', 'bf109', 4, { side: -1 }], [84, 'heavy', 'bf110', 3, { rockets: true }], [91, 'four', 'bf109', 4, { x: .5 }]
+    ],
+    final: [100, 'ground', null, 0, {}, 'THE PANZER COUNTERATTACK', 'Three tanks and their flak, coming for the gap']
+  },
+  naf4: {
+    camp: 'naf', name: 'Tank Busters', date: 'March 1943', where: 'Tunisia', tags: ['MARCH 1943', 'TUNISIA', 'ANTI-TANK'],
+    brief: ['A panzer division is moving up to counter-attack, spread across the desert in battle order. Every tank stopped now is one the infantry will not have to face.',
+      'Destroy ten tanks. Machine guns do little against their armour: get the cannon on them, and come at the thin plates from above.'],
+    start: { text: 'TANK HUNT', sub: 'March 1943 · Tunisia' },
+    route: { d0: 3600, dir: 1, world: 'desert' }, scroll: 32, fighter: 'fw190', obj: 'strike', need: 10, what: 'TANKS DESTROYED', short: 'The panzers got through',
+    win: ['The counter-attack is broken', 'Burning tanks across ten miles of desert. The infantry hold the wadi.'],
+    ground: [
+      ...[[8, 100], [9, 230], [16, 60], [17, 170], [18, 290], [27, 130], [28, 250], [37, 80], [38, 200], [39, 310], [48, 150], [49, 270], [58, 100], [59, 220],
+        [70, 70], [71, 180], [72, 300], [82, 130], [83, 250]].map(([t, x]) => [t, 'tank', x, { hd: -Math.PI / 2, v: 9, tgt: true }]),
+      [12, 'halftrack', 160, { hd: -Math.PI / 2, v: 9 }], [30, 'halftrack', 190, { hd: -Math.PI / 2, v: 9 }], [44, 'halftrack', 210, { hd: -Math.PI / 2, v: 9 }], [62, 'halftrack', 160, { hd: -Math.PI / 2, v: 9 }],
+      [22, 'heavy', 320], [52, 'heavy', 40], [76, 'flak37', 330],
+      [98, 'tiger', 110, { hd: -Math.PI / 2, v: 4, final: true, grp: 'fin' }], [99, 'tiger', 250, { hd: -Math.PI / 2, v: 4, final: true, grp: 'fin' }], [101, 'tiger', 180, { hd: -Math.PI / 2, v: 4, final: true, grp: 'fin', hold: { y: 150, T: 999, grp: 'fin' } }],
+      [100, 'halftrack', 60, { hd: -Math.PI / 2, v: 4, final: true, grp: 'fin' }], [100, 'halftrack', 310, { hd: -Math.PI / 2, v: 4, final: true, grp: 'fin' }]
+    ],
+    events: [[56, 'tigers', { n: 2, tgt: true }]],
+    waves: [
+      [4, 'v', 'bf109', 4, { x: .5 }], [11, 'four', 'fw190', 4, { x: .4 }], [18, 'stukas', 'ju87', 4, {}], [25, 'hunt', 'fw190', 2, {}],
+      [33, 'pass', 'bf109', 4, { side: 1, red: true }], [41, 'heavy', 'bf110', 2, { rockets: true }], [49, 'four', 'fw190', 4, { x: .6 }],
+      [58, 'stukas', 'ju87', 5, {}], [66, 'hunt', 'fw190', 3, {}], [74, 'rise', 'bf109', 4, { red: true }], [82, 'four', 'fw190', 4, { x: .5 }], [90, 'heavy', 'bf110', 2, { rockets: true }]
+    ],
+    final: [99, 'ground', null, 0, {}, 'THE TIGERS', 'Three heavy tanks, with flak beside them']
+  },
+  naf5: {
+    camp: 'naf', name: 'Palm Sunday', date: '18 April 1943', where: 'Off Cape Bon', tags: ['18 APRIL 1943', 'CAPE BON', 'THE AIRLIFT'],
+    brief: ['The Axis army in Tunisia is trapped, and is being kept alive by air: streams of Ju 52 transports flying low over the sea from Sicily, with fighters above them.',
+      'Bring down twenty of the transports before they reach the coast. There are Gigants among them today: six engines, and the biggest aircraft you have ever seen.'],
+    start: { text: 'TALLY HO!', sub: '18 April 1943 · off Cape Bon' },
+    route: { d0: -4200, dir: 1, world: 'desert' }, scroll: 34, fighter: 'c202', obj: 'airstrike', need: 20, what: 'TRANSPORTS DOWN', short: 'Too many transports got through',
+    win: ['The airlift is broken', 'Wreckage and life jackets all over the sea off Cape Bon. The trap is shut.'],
+    waves: [
+      [4, 'stream', 'ju52', 4, { tgt: true }], [9, 'four', 'bf109', 4, { x: .5 }], [14, 'bombers', 'ju52', 3, { tgt: true, escort: 2 }], [20, 'stream', 'ju52', 5, { tgt: true }],
+      [26, 'pass', 'c202', 4, { side: 1 }], [31, 'bombers', 'ju52', 3, { tgt: true }], [37, 'four', 'bf109', 4, { x: .3, red: true }], [42, 'stream', 'ju52', 5, { tgt: true }],
+      [50, 'bombers', 'me323', 2, { tgt: true, escort: 2 }], [58, 'hunt', 'c202', 3, {}], [63, 'stream', 'ju52', 5, { tgt: true }], [70, 'bombers', 'ju52', 3, { tgt: true, escort: 2 }],
+      [77, 'four', 'bf109', 4, { x: .6 }], [82, 'stream', 'ju52', 4, { tgt: true }], [88, 'bombers', 'me323', 2, { tgt: true }]
+    ],
+    final: [100, 'gigant', 'me323', 1, {}, 'THE GIGANT', 'Six engines, and a company of men inside']
+  }
+});
 for (const id of ['bob1', 'bob2', 'bob3', 'bob4', 'bob5']) MISSIONS[id].camp = 'bob';
-const CAMPAIGN_MISSIONS = { bob: ['bob1', 'bob2', 'bob3', 'bob4', 'bob5'], nor: ['nor1', 'nor2', 'nor3', 'nor4', 'nor5'] };
+const CAMPAIGN_MISSIONS = { bob: ['bob1', 'bob2', 'bob3', 'bob4', 'bob5'], nor: ['nor1', 'nor2', 'nor3', 'nor4', 'nor5'], naf: ['naf1', 'naf2', 'naf3', 'naf4', 'naf5'] };
 const MISSION_ORDER = [].concat(...Object.values(CAMPAIGN_MISSIONS));
 const MENU_ROUTE = { d0: 0, dir: 1 };

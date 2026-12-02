@@ -257,7 +257,7 @@ const TERR = (() => {
     // a dry wadi winding across
     const w = Math.abs(fbm(X * .006 + 30, D * .006, 3) - .5); if (w < .02) mix3(out, [176, 150, 108], (1 - w / .02) * .7);
     // the coast road and the tracks of a whole army
-    const dr = Math.abs(X - roadA(D)); if (dr < 2.2 && D > cst + 20) mix3(out, [98, 92, 84], (1 - dr / 2.2) * .9);
+    const dr = Math.abs(X - roadA(D)); if (D > cst + 20) { if (dr < 4.6) { const j = vnoise(X * .9, D * .9); mix3(out, [92 + j * 14, 88 + j * 12, 80 + j * 10], dr < 3.8 ? .92 : .5); if (dr > 3.6) mix3(out, [196, 170, 124], .4); } else if (dr < 9) mix3(out, [214, 190, 142], (1 - (dr - 4.6) / 4.4) * .45); } // the tarmac road, dust blown along its edges
     for (const a of [.35, -.5, .9]) { const tr = Math.abs(((X * Math.cos(a) + D * Math.sin(a)) * .05 + fbm(X * .01, D * .01, 2) * 3) % 1 - .5); if (tr < .012) mix3(out, [180, 154, 110], .5); }
     // the town at the harbour: white walls, flat roofs
     if (Math.abs(X - 120) < 70 && D > cst && D < cst + 90) { const bx = Math.floor(X / 6), bd = Math.floor(D / 6), hh = hash2(bx, bd); if (hh < .55) { const v = 206 + hh * 60; out[0] = v; out[1] = v - 4; out[2] = v - 14; if ((X % 6) < 1 || (D % 6) < 1) { out[0] *= .7; out[1] *= .7; out[2] *= .7; } } }
@@ -268,10 +268,14 @@ const TERR = (() => {
   /* ---------- Normandy: the sea and the beaches, then the bocage: small fields walled with thick hedges, stone villages ---------- */
   const F_COAST = 1.35 * H;
   const fCoast = X => F_COAST + 14 * Math.sin(X * .01) + 6 * Math.sin(X * .04);
+  const roadN = D => 172 + 58 * Math.sin(D * .0019 + .4) + 18 * Math.sin(D * .0061 + 1);
   function normandy(X, D, out) {
     const cst = fCoast(X);
     if (D < cst - 34) { const depth = Math.min(1, (cst - 34 - D) / 120), rip = vnoise(X * .7, D * 2.2); out[0] = 46 + 30 * (1 - depth) + (rip - .5) * 10; out[1] = 78 + 30 * (1 - depth) + (rip - .5) * 10; out[2] = 88 + 24 * (1 - depth) + (rip - .5) * 8; const surf = cst - 34 - D; if (surf < 8) { const k = (1 - surf / 8) * (Math.sin(surf * 1.6 - X * .05) * .5 + .5); mix3(out, [230, 234, 232], k * .8); } return; }
-    if (D < cst) { const wet = (cst - D) / 34, t = vnoise(X * .8, D * 2); out[0] = 196 - wet * 50 + t * 10; out[1] = 182 - wet * 48 + t * 10; out[2] = 146 - wet * 40 + t * 8; if (Math.sin(D * 1.4 + X * .02) > .92) { out[0] *= .9; out[1] *= .9; out[2] *= .9; } return; } // the beach, wet below the tide line
+    if (D < cst) { const wet = (cst - D) / 34, t = vnoise(X * .8, D * 2); out[0] = 196 - wet * 50 + t * 10; out[1] = 182 - wet * 48 + t * 10; out[2] = 146 - wet * 40 + t * 8; if (Math.sin(D * 1.4 + X * .02) > .92) { out[0] *= .9; out[1] *= .9; out[2] *= .9; }
+      // the obstacles on the beach: rows of steel hedgehogs, stakes with mines on them
+      const row = (cst - D) / 9, fr = fract(row), cx2 = fract(X / 11 + Math.floor(row) * .5); if (row > .6 && row < 3.4 && Math.abs(fr - .5) < .14 && Math.abs(cx2 - .5) < .14) { const a = Math.abs(fr - .5) < .05 || Math.abs(cx2 - .5) < .05; if (a) { out[0] = 54; out[1] = 50; out[2] = 46; } }
+      return; } // the beach, wet below the tide line
     if (D < cst + 16) { const t = vnoise(X * .5, D * .5); out[0] = 104 + t * 20; out[1] = 118 + t * 20; out[2] = 74; if (D < cst + 4) { out[0] *= .7; out[1] *= .7; out[2] *= .7; } return; } // the bluff
     // the bocage: little fields, all shapes, behind banks of hedge and trees
     const rg = hash2(Math.floor((X + 900) / 170), Math.floor(D / 190)), ra = (rg - .5) * 1.1, rc = Math.cos(ra), rs = Math.sin(ra);
@@ -286,7 +290,8 @@ const TERR = (() => {
     // stone villages and the town, grey roofs and pale walls
     const vil = fbm(X * .006 + 70, D * .006, 3) + (D > 8 * H ? .25 : 0);
     if (vil > .66) { const bx = Math.floor(X / 5), bd = Math.floor(D / 5), hh = hash2(bx, bd); if (hh < (vil - .6) * 2.2) { const v = 118 + hh * 70; out[0] = v; out[1] = v - 2; out[2] = v - 4; if (fract(X / 5) < .18 || fract(D / 5) < .18) { out[0] *= .75; out[1] *= .75; out[2] *= .75; } } }
-    // the roads, white with chalk dust
+    // the main road, and the lanes, white with chalk dust
+    { const dr = Math.abs(X - roadN(D)); if (dr < 4.4) { const j = vnoise(X, D); mix3(out, [168 + j * 16, 162 + j * 14, 146 + j * 12], dr < 3.6 ? .95 : .5); } else if (dr < 6.5) mix3(out, [52, 70, 40], .55); } // its hedges close along it
     for (const [a, o] of [[.05, 140], [-.08, 260]]) { const dr = Math.abs(X - (o + D * a % 400) - 30 * Math.sin(D * .004 + o)); if (dr < 1.8) mix3(out, [176, 170, 152], (1 - dr / 1.8) * .85); }
     // shell holes, thicker near the coast and in the town
     const sh = hash2(Math.floor(X / 9), Math.floor(D / 9)); if (sh < (D < cst + 300 || D > 8 * H ? .1 : .025)) { const dx = fract(X / 9) - .5, dd = fract(D / 9) - .5, r = Math.hypot(dx, dd); if (r < .22) { out[0] = 82 - r * 60; out[1] = 72 - r * 60; out[2] = 58 - r * 50; } }
@@ -358,5 +363,6 @@ const TERR = (() => {
   }
   const isWaterW = (X, D, world) => world && WATER[world] ? WATER[world](X, D) : isWater(X, D);
   const urbanW = (X, D, world) => world && world !== 'england' ? 0 : urban(X, D);
-  return { fjordX, fjordW, N_COAST, NAF_X, NAF_D, NAF_ANG, nRunway, area, start, step, isWater: isWaterW, urban: urbanW, H, CITY0, AF_X, AF_D };
+  const roadX = (world, D) => world === 'desert' ? roadA(D) : world === 'normandy' ? roadN(D) : 180;
+  return { roadX, A_COAST, F_COAST, aCoast, fCoast, fjordX, fjordW, N_COAST, NAF_X, NAF_D, NAF_ANG, nRunway, area, start, step, isWater: isWaterW, urban: urbanW, H, CITY0, AF_X, AF_D };
 })();

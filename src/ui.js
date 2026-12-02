@@ -34,8 +34,8 @@ const medalSvg = (i, on) => '<svg class="medal' + (on ? ' on' : '') + '" viewBox
 const PILOTS = [
   { id: 'ashby', name: 'Flt Lt Tom Ashby', from: 'British · No. 92 Squadron', plane: 'Spitfire Mk I', trait: 'All-rounder', about: 'Quick, steady and hard to rattle. Eight Browning machine guns.', stats: [3, 3, 3], badge: 'raf', open: true, base: ['Biggin Hill · Kent', 'No. 92 Squadron'] },
   { id: 'lunde', name: 'Lt Erik Lunde', from: 'Norwegian · No. 331 Squadron', plane: 'Spitfire Mk Vb', sprite: 'spitfire5', trait: 'Cannon-armed', about: 'His Mk Vb carries two 20 mm Hispanos from the start, and he keeps his head: one more barrel roll.', stats: [3, 4, 3], badge: 'nor', camp: 'nor', base: ['North Weald · Essex', 'No. 331 Squadron'], bonus: { cannons: 1, rolls: 1 }, lock: 'Joins in the Norway campaign' },
-  { id: 'hollis', name: 'Plt Off Jack Hollis', from: 'American volunteer · Eagle Squadron', plane: 'Hawker Hurricane', trait: 'Brawler', about: 'Flies a slower plane, hits harder and takes a beating.', stats: [2, 4, 4], badge: 'usa', camp: 'naf', lock: 'Joins in North Africa' },
-  { id: 'zawada', name: 'F/O Jan Zawada', from: 'Polish · No. 303 Squadron', plane: 'Spitfire Mk IX', trait: 'Daredevil', about: 'Gets in close before he fires. Faster guns, thinner armour.', stats: [3, 4, 2], badge: 'pol', camp: 'fra', lock: 'Joins in France' }
+  { id: 'hollis', name: 'Plt Off Jack Hollis', from: 'American volunteer · Eagle Squadron', plane: 'Hurricane Mk IIc', sprite: 'hurricane', trait: 'Brawler', about: 'A slower plane, but four cannon in the wings and armour to take a beating: one more hit.', stats: [2, 4, 4], badge: 'usa', camp: 'naf', base: ['LG 92 · Western Desert', 'No. 33 Squadron'], bonus: { cannons: 1, armour: 1 }, lock: 'Joins in North Africa' },
+  { id: 'zawada', name: 'F/O Jan Zawada', from: 'Polish · No. 303 Squadron', plane: 'Spitfire Mk IX', sprite: 'spitfire9', trait: 'Daredevil', about: 'Gets in close before he fires: his guns fire faster and his Spitfire is quicker, but one less hit.', stats: [4, 4, 2], badge: 'pol', camp: 'fra', base: ['Northolt · Middlesex', 'No. 303 Squadron'], bonus: { engine: 1 }, lock: 'Joins in France' }
 ];
 // a campaign opens when the one before it is won; a pilot joins when his campaign opens
 const campOpen = id => { const i = CAMPAIGNS.findIndex(c => c.id === id); if (i < 0 || !CAMPAIGN_MISSIONS[id]) return false; if (i === 0) return true; const prev = CAMPAIGN_MISSIONS[CAMPAIGNS[i - 1].id]; return !!(prev && Save.d.done[prev[prev.length - 1]]); };
@@ -44,7 +44,7 @@ const curPilot = () => { const p = PILOTS.find(x => x.id === Save.d.pilot); retu
 const CAMPAIGNS = [
   { id: 'bob', name: 'Battle of Britain', when: 'Summer 1940 · South-east England', art: [2, null, .3] },
   { id: 'nor', name: 'Norway', when: '1941–1944 · The fjords and the Arctic', tint: '#3c5868', art: [3, 'norway', .1], lock: 'Win the Battle of Britain to open' },
-  { id: 'naf', name: 'North Africa', when: '1942 · The Western Desert', tint: '#8a6e44', lock: 'Win in Norway to open' },
+  { id: 'naf', name: 'North Africa', when: '1941–1943 · The Western Desert', tint: '#8a6e44', art: [2, 'desert', .25], plane: 'hurricane', lock: 'Win in Norway to open' },
   { id: 'fra', name: 'France', when: '1944 · Over Normandy', tint: '#5a6a3e', lock: 'Win in North Africa to open' }
 ];
 const BADGES = { // squadron patches, drawn
@@ -132,7 +132,7 @@ const UI = {
     const sh = src.height * .42, sy = src.height * at;
     c.drawImage(src, 0, sy, src.width, sh, 0, 0, cv.width, cv.width * sh / src.width);
     const g = c.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, 'rgba(10,13,12,.1)'); g.addColorStop(1, 'rgba(10,13,12,.85)'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height);
-    const sp = planeSprite(cp.id === 'nor' ? 'spitfire5' : 'spitfire', Math.round(46 * d));
+    const sp = planeSprite(cp.plane || (cp.id === 'nor' ? 'spitfire5' : 'spitfire'), Math.round(46 * d));
     for (const [x, y] of [[.62, .5], [.7, .66], [.54, .66]]) { c.globalAlpha = .3; c.drawImage(sp.shadow, x * cv.width + 10 * d, y * cv.height + 14 * d); c.globalAlpha = 1; c.drawImage(sp.img, x * cv.width, y * cv.height - 18 * d); }
   },
 

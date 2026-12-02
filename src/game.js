@@ -214,11 +214,17 @@ const TYPES = {
   do17: { size: 80, hp: 16, speed: 34, score: 450, coins: 4, fire: [1.2, 1.8] },
   ju88: { size: 86, hp: 22, speed: 40, score: 550, coins: 5, fire: [1, 1.5] },
   fw190: { size: 46, hp: 6, speed: 190, score: 180, coins: 2, fire: [1.1, 1.6] },
-  ar196: { size: 52, hp: 5, speed: 110, score: 150, coins: 2, fire: [1.4, 2] }
+  ar196: { size: 52, hp: 5, speed: 110, score: 150, coins: 2, fire: [1.4, 2] },
+  c202: { size: 46, hp: 5, speed: 185, score: 170, coins: 2, fire: [1.1, 1.7] },
+  sm79: { size: 96, hp: 22, speed: 34, score: 500, coins: 4, fire: [1.1, 1.6] },
+  ju52: { size: 92, hp: 14, speed: 30, score: 300, coins: 3, fire: [1.6, 2.4] },
+  me323: { size: 170, hp: 45, speed: 22, score: 1200, coins: 8, fire: [1.2, 1.8] },
+  me262: { size: 54, hp: 12, speed: 330, score: 600, coins: 4, fire: [.8, 1.2] },
+  v1: { size: 34, hp: 3, speed: 260, score: 250, coins: 1, fire: [99, 99] }
 };
 const GUN_MAX = 6;
 
-const G = { gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null, ang: 0, diff: 1, spd: 1, mini: null, ships: [], bombs: [], decals: [], lights: [], flares: [], final: null, field: null, friends: [], strike: null, balloons: [], balloonT: 0, mode: 'title', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], clouds: [], hiClouds: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, msg: null, endT: 0 };
+const G = { storm: null, gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null, ang: 0, diff: 1, spd: 1, mini: null, ships: [], bombs: [], decals: [], lights: [], flares: [], final: null, field: null, friends: [], strike: null, balloons: [], balloonT: 0, mode: 'title', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], clouds: [], hiClouds: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, msg: null, endT: 0 };
 const P = { wing: [], strikes: 1, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: 4, max: 4, gun: 1, rolls: 3, rollT: 0, inv: 0, fireT: 0, rocketT: 0, alive: true, bank: 0 };
 const V = { cw: 1, ch: 1, dpr: 1, s: 1, ox: 0, oy: 0, chunks: {} };
 const cv = $('game'), cx = cv.getContext('2d');
@@ -240,9 +246,9 @@ window.addEventListener('resize', layout);
 /* ---------- the plane as the hangar has left it ---------- */
 function loadout() {
   const u = Save.d.up;
-  const pil = curPilot(), lunde = pil.id === 'lunde'; // the pilot brings his own aircraft
-  return { max: 4 + u.armour, speed: 230 * (1 + .07 * u.engine), gun: 1, rolls: 3 + u.rolls + (lunde ? 1 : 0), strikes: 1 + u.radio, magnet: 80 * (1 + .25 * u.magnet),
-    cannons: Math.min(2, u.cannons + (lunde ? 1 : 0)), wing: u.wing, bigwing: u.bigwing > 0, ammo: Save.d.ammo || 'std', plane: pil.sprite || 'spitfire' };
+  const pil = curPilot(), id = pil.id; // the pilot brings his own aircraft
+  return { max: 4 + u.armour + (id === 'hollis' ? 1 : id === 'zawada' ? -1 : 0), speed: 230 * (1 + .07 * u.engine) * (id === 'hollis' ? .92 : id === 'zawada' ? 1.08 : 1), gun: 1, rolls: 3 + u.rolls + (id === 'lunde' ? 1 : 0), strikes: 1 + u.radio, magnet: 80 * (1 + .25 * u.magnet),
+    cannons: Math.min(2, u.cannons + (id === 'lunde' || id === 'hollis' ? 1 : 0)), wing: u.wing, bigwing: u.bigwing > 0, ammo: Save.d.ammo || 'std', plane: pil.sprite || 'spitfire', rate: id === 'zawada' ? .13 : .16 };
 }
 
 /* ---------- starting and ending ---------- */
@@ -252,7 +258,7 @@ function startMission() {
   RNG = mulberry32(1940);
   Object.assign(G, { saidWin: false, ships: [], bombs: [], decals: [], lights: [], flares: [], ang: 0, final: null, mini: null, finalSpawned: false, winning: 0, failWhy: null, field: M.obj === 'airfield' ? { hp: 100, flash: 0 } : null, convoyT: M.obj === 'convoy' ? 6 : 0, friends: [], strike: null, balloons: [], balloonT: 0, mode: 'play', seen: 0, t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, endT: 0, msg: { text: M.start.text, sub: M.start.sub, t: 0 } });
   const lo = loadout();
-  Object.assign(P, { plane: lo.plane, cannons: lo.cannons, cannonT: 0, ammo: lo.ammo, bigwing: lo.bigwing, baseWing: lo.wing, wing: [], strikes: lo.strikes, lives: 3, speed: lo.speed, magnet: lo.magnet, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: lo.max, max: lo.max, gun: lo.gun, rolls: lo.rolls, rollT: 0, inv: 1.5, fireT: 0, rocketT: 0, alive: true, bank: 0, enter: 0 });
+  Object.assign(P, { rate: lo.rate, plane: lo.plane, cannons: lo.cannons, cannonT: 0, ammo: lo.ammo, bigwing: lo.bigwing, baseWing: lo.wing, wing: [], strikes: lo.strikes, lives: 3, speed: lo.speed, magnet: lo.magnet, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: lo.max, max: lo.max, gun: lo.gun, rolls: lo.rolls, rollT: 0, inv: 1.5, fireT: 0, rocketT: 0, alive: true, bank: 0, enter: 0 });
   G.clouds = []; G.hiClouds = [];
   for (let i = 0; i < 6; i++) G.clouds.push(newCloud(rnd(-100, H), false));
   for (let i = 0; i < 3; i++) G.hiClouds.push(newCloud(rnd(-300, H), true));
@@ -260,10 +266,14 @@ function startMission() {
   if (M.orbit) { const j = orbitJob(); while (!TERR.step(j, 200)); }
   G.diff = 1 + idx * .12; G.spd = Math.min(1.35, 1 + idx * .05); // the later the mission, the more and the faster they fire
   G.hard = M.camp !== 'bob'; if (G.hard) { G.diff *= 1.35; G.spd = Math.min(1.45, G.spd * 1.08); } // after the Battle of Britain: tougher planes, better shots, bigger formations, fewer repairs
-  Object.assign(G, { gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null, ev: 0, extra: [] });
+  Object.assign(G, { storm: null, saidV1: false, gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null, ev: 0, extra: [] });
   if (M.ground) gSpawnList(M.ground);
   if (M.setup) SETUPS[M.setup]();
   for (const o of G.gnd) gScreen(o);
+  if (M.obj === 'airstrike') { // aircraft to bring down: count those that will come
+    const total = M.waves.concat([M.final]).filter(w => w[4] && w[4].tgt).reduce((a, w) => a + w[3], 0);
+    G.tgt = { need: M.need, done: 0, lost: 0, total, what: M.what || 'SHOT DOWN', air: true };
+  }
   if (M.obj === 'strike') G.tgt = { need: M.need, done: 0, lost: 0, total: G.gnd.filter(o => o.tgt).length, what: M.what || 'TARGETS' };
   for (let i = 0; i < lo.wing; i++) addWingman(i ? -1 : 1);
   UI.hideAll(); $('hud').hidden = false;
@@ -298,6 +308,7 @@ function enemy(type, x, y, path, extra) {
   const tp = TURRETS[extra.leader ? 'leader' : type];
   if (tp && !extra.noTurret) extra.turrets = tp.map(([lx, ly]) => ({ lx, ly, hp: extra.leader ? 10 : 7, aim: Math.PI / 2, fireT: rnd(1, 2), burst: 0, bT: 0, flash: 0 }));
   const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp: T.hp, max: T.hp, t: 0, path, fireT: rnd(T.fire[0], T.fire[1]) * .6, size: T.size, flash: 0, rot: Math.PI, wait: 0 }, extra || {});
+  if (extra.noSeen) G.seen--;
   if (G.hard && !extra.hp) e.hp = e.max = Math.ceil(T.hp * (T.size < 60 ? 1.7 : 1.4)); // fighters take a lot more now
   G.enemies.push(e); G.seen = (G.seen || 0) + 1; return e;
 }
@@ -338,7 +349,7 @@ function spawnWave(w) {
     G.mini = { e, total: 80 + 30 }; G.msg = { text: 'FORMATION LEADER', sub: '', t: 0 }; Snd.radio();
     for (let i = 0; i < 2; i++) { G.groups[g].left++; G.groups[g].n++; enemy('bf109', W * (.2 + .6 * i), -200 - i * 30, 'escort', { g, ph: i }); }
   }
-  if (kind === 'condor') spawnBoss();
+  if (kind === 'condor' || kind === 'gigant') spawnBoss(kind);
   // torpedo bombers, low over the water, each with a ship picked out
   if (kind === 'torp') for (let i = 0; i < n; i++) enemy(type, o.from > 0 ? W + 70 + i * 50 : -70 - i * 50, (o.y || 200) + (i - (n - 1) / 2) * 64, 'torpedo', { g, ph: i, dir: -o.from, alt: .35, noTurret: true, hp: 8, max: 8 });
   if (kind === 'comb') for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1; enemy(type, side > 0 ? W + 70 + (i >> 1) * 14 : -70 - (i >> 1) * 14, 70 + (i >> 1) * 58, 'torpedo', { g, ph: i, dir: -side, alt: .35, noTurret: true, hp: 8, max: 8 }); } // line abreast from both sides at once: the Golden Comb
@@ -346,6 +357,10 @@ function spawnWave(w) {
   if (kind === 'hunt' || kind === 'aces') for (let i = 0; i < n; i++) enemy(type, W * (.2 + .6 * (i % 2)) + rnd(-20, 20), -50 - i * 40, 'hunt', Object.assign({ g, ph: i, side: i % 2 ? 1 : -1, hd: Math.PI / 2, stay: o.stay || 14 }, kind === 'aces' ? { keep: true, hp: 14, max: 14, stay: 999 } : {}));
   if (kind === 'floats') for (let i = 0; i < n; i++) enemy(type, o.from > 0 ? W + 40 + i * 60 : -40 - i * 60, o.y + (i % 2) * 40, 'cross', { g, dir: -o.from, ph: i });
   if (o.rockets) for (const e of G.enemies) if (e.g === g) e.rockets = true;
+  if (o.tgt) for (const e of G.enemies) if (e.g === g && e.type === type) e.tgt = true;
+  if (o.v1) for (const e of G.enemies) if (e.g === g) e.v1 = true;
+  if (kind === 'v1s') for (let i = 0; i < n; i++) enemy('v1', rnd(40, W - 40), -40 - i * 70, 'v1', { g, hd: Math.PI / 2 + rnd(-.12, .12), sp: 250, tgt: !!o.tgt, alt: .6 });
+  if (kind === 'jets') for (let i = 0; i < n; i++) enemy('me262', W * (.3 + .4 * (i % 2)) + rnd(-20, 20), -60 - i * 120, 'jet', { g, ph: i });
 }
 // the closing fight: one group that holds its ground, with its strength shown at the top
 function spawnFinal(f) {
@@ -356,36 +371,36 @@ function spawnFinal(f) {
   }
   spawnWave([t, kind, type, n, o]);
   const g = groupId;
-  G.final = kind === 'condor' ? { condor: true } : { g, label, total: G.enemies.filter(e => e.g === g).reduce((a, e) => a + e.max, 0) };
+  G.final = kind === 'condor' || kind === 'gigant' ? { condor: true } : { g, label, total: G.enemies.filter(e => e.g === g).reduce((a, e) => a + e.max, 0) };
   G.msg = { text: label, sub, t: 0 }; Snd.radio();
 }
 
-/* ---------- the giant: a Condor that is taken apart, guns first, then the bombs, then the plane ---------- */
+/* ---------- the giants: a big aircraft taken apart, guns first, then what keeps it flying, then the plane ---------- */
 // part positions are in the sprite's own frame (nose up, fractions of its size); the plane flies nose down
-function spawnBoss() {
-  const S = 300;
-  const B = G.boss = { x: W / 2, y: -200, S, t: 0, phase: 1, fireT: 2, dying: 0, parts: [], escT: 8 };
-  const part = (k, lx, ly, hp, r, phase, extra) => B.parts.push(Object.assign({ k, lx, ly, hp, max: hp, r, phase, flash: 0, fireT: rnd(1, 2), aim: Math.PI / 2, dead: false }, extra || {}));
-  part('turret', 0, -.36, 26, 15, 1, { gun: 'nose' });
-  part('turret', 0, -.1, 30, 15, 1, { gun: 'ring' });
-  part('turret', -.4, .0, 22, 13, 1, { gun: 'twin' });
-  part('turret', .4, .0, 22, 13, 1, { gun: 'twin' });
-  part('bomb', -.2, .04, 20, 12, 2, { eng: [0, 1] });
-  part('bomb', .2, .04, 20, 12, 2, { eng: [2, 3] });
-  part('bomb', -.07, .14, 20, 12, 2, { eng: [1] });
-  part('bomb', .07, .14, 20, 12, 2, { eng: [2] });
-  part('core', 0, .06, 160, 40, 3, {});
-  B.engines = [-.27, -.13, .13, .27].map(x => ({ x, fire: 0 })); G.seen = (G.seen || 0) + 1;
+const BOSSES = {
+  condor: { sprite: 'fw200', S: 300, name: 'THE CONDOR', sub: 'Four engines. Leading the raid.', down: ['RAID BROKEN', 'The bombers are turning for home'], escort: 'bf109', core: [22, 70], bay: true,
+    engines: [-.27, -.13, .13, .27],
+    parts: [['turret', 0, -.36, 26, 15, 1, { gun: 'nose' }], ['turret', 0, -.1, 30, 15, 1, { gun: 'ring' }], ['turret', -.4, 0, 22, 13, 1, { gun: 'twin' }], ['turret', .4, 0, 22, 13, 1, { gun: 'twin' }],
+      ['bomb', -.2, .04, 20, 12, 2, { eng: [0, 1] }], ['bomb', .2, .04, 20, 12, 2, { eng: [2, 3] }], ['bomb', -.07, .14, 20, 12, 2, { eng: [1] }], ['bomb', .07, .14, 20, 12, 2, { eng: [2] }], ['core', 0, .06, 160, 40, 3, {}]],
+    hull: (dx, dy) => (Math.abs(dx) < .48 && dy > -.09 && dy < .08) || (Math.abs(dx) < .05 && dy > -.44 && dy < .46) || (Math.abs(dx) < .16 && dy > .36 && dy < .44) },
+  gigant: { sprite: 'me323', S: 330, name: 'THE GIGANT', sub: 'Six engines, and a company of men inside', down: ['THE GIGANT IS DOWN', 'The last transports are burning on the water'], escort: 'c202', core: [26, 80],
+    engines: [-.36, -.24, -.12, .12, .24, .36],
+    parts: [['turret', 0, -.38, 26, 15, 1, { gun: 'nose' }], ['turret', -.2, -.06, 24, 13, 1, { gun: 'twin' }], ['turret', .2, -.06, 24, 13, 1, { gun: 'twin' }], ['turret', 0, .1, 30, 15, 1, { gun: 'ring' }],
+      ...[-.36, -.24, -.12, .12, .24, .36].map((x, i) => ['eng', x, -.14, 18, 11, 2, { eng: [i] }]), ['core', 0, .02, 190, 40, 3, {}]],
+    hull: (dx, dy) => (Math.abs(dx) < .49 && dy > -.16 && dy < .02) || (Math.abs(dx) < .07 && dy > -.44 && dy < .44) || (Math.abs(dx) < .17 && dy > .34 && dy < .44) }
+};
+function spawnBoss(id) {
+  const def = BOSSES[id || 'condor'], S = def.S;
+  const B = G.boss = { def, x: W / 2, y: -200, S, t: 0, phase: 1, fireT: 2, dying: 0, parts: [], escT: 8 };
+  for (const [k, lx, ly, hp, r, phase, extra] of def.parts) B.parts.push(Object.assign({ k, lx, ly, hp: hp * (G.hard ? 1.3 : 1), max: hp * (G.hard ? 1.3 : 1), r, phase, flash: 0, fireT: rnd(1, 2), aim: Math.PI / 2, dead: false }, extra));
+  B.engines = def.engines.map(x => ({ x, fire: 0 })); G.seen = (G.seen || 0) + 1;
   B.total = B.parts.reduce((a, p) => a + p.max, 0);
-  G.msg = { text: 'THE CONDOR', sub: 'Four engines. Leading the raid.', t: 0 };
-  Snd.siren(); Snd.radio(); 
+  G.msg = { text: def.name, sub: def.sub, t: 0 };
+  Snd.siren(); Snd.radio();
 }
 // world position of a point on the boss
 const bossPt = (B, lx, ly) => [B.x - lx * B.S, B.y - ly * B.S];
-function bossHull(B, x, y) { // is (x, y) over the plane at all?
-  const dx = (x - B.x) / B.S, dy = (B.y - y) / B.S;
-  return (Math.abs(dx) < .48 && dy > -.09 && dy < .08) || (Math.abs(dx) < .05 && dy > -.44 && dy < .46) || (Math.abs(dx) < .16 && dy > .36 && dy < .44);
-}
+function bossHull(B, x, y) { return B.def.hull((x - B.x) / B.S, (B.y - y) / B.S); } // is (x, y) over the plane at all?
 function updateBoss(dt, playing) {
   const B = G.boss; if (!B) return;
   B.t += dt;
@@ -394,14 +409,14 @@ function updateBoss(dt, playing) {
     if (!B.gone && Math.random() < dt * 14) { const p = B.parts[(Math.random() * B.parts.length) | 0]; const [px, py] = bossPt(B, p.lx + rnd(-.1, .1), p.ly + rnd(-.1, .1)); explode(px, py, .6, true); }
     if (!B.gone && Math.random() < dt * 5) Snd.boom(1);
     if (B.gone && B.endT > 0 && (B.endT -= dt) <= 0) endMission(true);
-    if (B.dying > 3.2 && !B.gone) { B.gone = true; explode(B.x, B.y, 3.2, true); Snd.boom(3); G.flash = .8; G.msg = { text: 'RAID BROKEN', sub: 'The bombers are turning for home', t: 0 }; for (let i = 0; i < 40; i++) G.items.push({ k: 'coin', x: B.x + rnd(-80, 80), y: B.y + rnd(-60, 60), vx: rnd(-80, 80), vy: rnd(-90, 20), t: 0 }); B.endT = 1.8; }
+    if (B.dying > 3.2 && !B.gone) { B.gone = true; explode(B.x, B.y, 3.2, true); Snd.boom(3); G.flash = .8; G.msg = { text: B.def.down[0], sub: B.def.down[1], t: 0 }; for (let i = 0; i < 40; i++) G.items.push({ k: 'coin', x: B.x + rnd(-80, 80), y: B.y + rnd(-60, 60), vx: rnd(-80, 80), vy: rnd(-90, 20), t: 0 }); B.endT = 1.8; }
     return;
   }
   const k = Math.min(1, B.t / 7);
   const sway = B.phase === 3 ? 60 : 40, sp = B.phase === 3 ? .55 : .35;
   const tx = W / 2 + Math.sin(B.t * sp) * sway, ty = 168 + Math.sin(B.t * .6) * 14;
   B.x += (tx - B.x) * Math.min(1, dt * (k < 1 ? .6 : 1.4)); B.y += (ty - B.y) * Math.min(1, dt * (k < 1 ? .5 : 1.4));
-  for (const e of B.engines) if (e.fire > 0 && Math.random() < dt * 18) { const [ex, ey] = bossPt(B, e.x, -.06); G.fx.push({ k: 'smoke', x: ex + rnd(-4, 4), y: ey, vx: rnd(-10, 10), vy: -40, t: 0, life: 1.3, r: rnd(6, 10), drag: .4, ground: true }); G.fx.push({ k: 'fire', x: ex + rnd(-4, 4), y: ey + rnd(-4, 4), vx: 0, vy: -30, t: 0, life: .35, r: rnd(5, 9), drag: 1 }); }
+  for (const e of B.engines) if (e.fire > 0 && Math.random() < dt * 18) { const [ex, ey] = bossPt(B, e.x, B.def.engY || -.06); G.fx.push({ k: 'smoke', x: ex + rnd(-4, 4), y: ey, vx: rnd(-10, 10), vy: -40, t: 0, life: 1.3, r: rnd(6, 10), drag: .4, ground: true }); G.fx.push({ k: 'fire', x: ex + rnd(-4, 4), y: ey + rnd(-4, 4), vx: 0, vy: -30, t: 0, life: .35, r: rnd(5, 9), drag: 1 }); }
   // the phase moves on when everything in it is gone
   const alive = B.parts.filter(p => !p.dead && p.phase === B.phase);
   if (!alive.length && B.phase < 3) {
@@ -412,7 +427,7 @@ function updateBoss(dt, playing) {
   if (!playing || k < .6) return;
   // fighters keep coming to protect it
   B.escT -= dt;
-  if (B.escT <= 0) { B.escT = B.phase === 1 ? 14 : 10; const side = RNG() < .5 ? -1 : 1; spawnWave([0, B.phase === 2 ? 'cross' : 'rise', 'bf109', 3, { from: side, y: 300, side }]); }
+  if (B.escT <= 0) { B.escT = B.phase === 1 ? 14 : 10; const side = RNG() < .5 ? -1 : 1; spawnWave([0, B.phase === 2 ? 'cross' : 'rise', B.def.escort, 3, { from: side, y: 300, side }]); }
   for (const p of B.parts) {
     if (p.dead) continue;
     if (p.flash > 0) p.flash -= dt * 6;
@@ -450,7 +465,7 @@ function hitBoss(b) { // a bullet over the boss: hits a live part of the current
   for (const p of B.parts) {
     if (p.dead || p.phase !== B.phase) continue;
     const [px, py] = bossPt(B, p.lx, p.ly);
-    const rx = p.k === 'core' ? 22 : p.r, ry = p.k === 'core' ? 70 : p.r;
+    const rx = p.k === 'core' ? B.def.core[0] : p.r, ry = p.k === 'core' ? B.def.core[1] : p.r;
     if (Math.abs(b.x - px) < rx && Math.abs(b.y - py) < ry) {
       p.hp -= b.d; p.flash = 1; G.hits++;
       if (p.hp <= 0) killPart(B, p, px, py); else Snd.hit();
@@ -458,7 +473,7 @@ function hitBoss(b) { // a bullet over the boss: hits a live part of the current
     }
   }
   // armour stops the bullet, unless a live target lies straight ahead of it (the guns sit on top of the plane)
-  const ahead = B.parts.some(p => { if (p.dead || p.phase !== B.phase) return false; const [px, py] = bossPt(B, p.lx, p.ly); return Math.abs(b.x - px) < (p.k === 'core' ? 22 : p.r) && py < b.y + 4; });
+  const ahead = B.parts.some(p => { if (p.dead || p.phase !== B.phase) return false; const [px, py] = bossPt(B, p.lx, p.ly); return Math.abs(b.x - px) < (p.k === 'core' ? B.def.core[0] : p.r) && py < b.y + 4; });
   if (!ahead && bossHull(B, b.x, b.y)) { Snd.ping(); G.fx.push({ k: 'spark', x: b.x, y: b.y, vx: rnd(-90, 90), vy: rnd(-120, 0), t: 0, life: .2, r: 2, drag: 4 }); return true; }
   return false;
 }
@@ -466,7 +481,7 @@ function killPart(B, p, px, py) {
   p.dead = true; G.score += p.k === 'core' ? 5000 : 800;
   explode(px, py, p.k === 'core' ? 2 : .9);
   for (let i = 0; i < 4; i++) G.items.push({ k: 'coin', x: px + rnd(-10, 10), y: py + rnd(-10, 10), vx: rnd(-60, 60), vy: rnd(-70, 0), t: 0 });
-  if (p.k === 'bomb') { for (const i of p.eng) B.engines[i].fire = 1; G.shake = .7; } // the bomb goes off under the wing and sets the engine on fire
+  if (p.k === 'bomb' || p.k === 'eng') { for (const i of p.eng) B.engines[i].fire = 1; G.shake = .7; } // the bomb goes off under the wing, or the engine is hit: it burns
   if (p.k === 'turret' && RNG() < .5) G.items.push({ k: P.hp < P.max ? 'repair' : 'roll', x: px, y: py, vx: 0, vy: 30, t: 0 });
   if (p.k === 'core') { B.dying = .01; G.kills++; }
 }
@@ -510,6 +525,7 @@ function update(dt) {
     for (const c of G.clouds) spin(c, da * c.sp); for (const c of G.hiClouds) spin(c, da * c.sp);
   } else { for (const d of G.decals) d.y += SCROLL * dt; G.decals = G.decals.filter(d => d.y < H + 30); }
   if (G.field && G.field.flash > 0) G.field.flash -= dt * 3;
+  if (G.storm && (G.storm.t += dt) > G.storm.T) G.storm = null;
   updateWingmen(dt, playing); updateStrike(dt);
   updateBoss(dt, playing);
   updateEnemies(dt, playing);
@@ -560,7 +576,7 @@ function updatePlayer(dt) {
   // guns: always firing, at a steady rate. More guns come with power-ups, not a faster trigger.
   P.fireT -= dt;
   if (P.fireT <= 0) {
-    P.fireT = .16;
+    P.fireT = P.rate || .16;
     const L = Math.min(P.gun, 4);
     const pat = [[[0, 0]], [[-6, 0], [6, 0]], [[-9, -.07], [0, 0], [9, .07]], [[-12, -.24], [-6, -.12], [0, 0], [6, .12], [12, .24]]][L - 1];
     for (const [gx, a] of pat) G.pb.push({ x: P.x + gx, y: P.y - 18, vx: Math.sin(a) * 620, vy: -Math.cos(a) * 620, d: 1, k: 'b', ammo: P.ammo });
@@ -738,6 +754,11 @@ function updateEnemies(dt, playing) {
       canFire = off < .4 && d < 300 && e.t < e.stay;
       if (e.keep && e.t > e.stay) e.keep = false;
     }
+    else if (e.path === 'v1') { e.sp = Math.min(300, (e.sp || 120) + 160 * dt); e.vx = Math.cos(e.hd) * e.sp; e.vy = Math.sin(e.hd) * e.sp; canFire = false; if (Math.random() < dt * 30) G.fx.push({ k: 'fire', x: e.x - Math.cos(e.hd) * 18, y: e.y - Math.sin(e.hd) * 18, vx: 0, vy: 0, t: 0, life: .15, r: 4, drag: 0 }); }
+    else if (e.path === 'jet') { // the Me 262: in fast, one burst from its four cannon, gone
+      if (!e.shot) { e.vy = 300; e.vx = clamp((P.x - e.x) * 1.4, -110, 110); if (e.y > 60 && playing) { e.shot = 1; e.burst = 4; e.bT = 0; e.lead = true; } } else { e.vy = 330; e.vx *= .97; }
+      canFire = false;
+    }
     else if (e.path === 'escort') { e.vy = e.t < 2 ? 120 : 30; e.vx = Math.sin(e.t * 1.3 + e.ph * 2) * 90; if (e.t > 9) e.vy = 160; }
     e.x += e.vx * dt; e.y += e.vy * dt;
     // nose along the flight path, turning smoothly
@@ -776,6 +797,7 @@ function updateEnemies(dt, playing) {
       }
     }
     if (playing && (e.bomb || (M && M.night && e.path === 'bomber'))) levelBomb(e, dt);
+    if (playing && e.v1 && !e.dropped && e.y > 110) { e.dropped = true; for (const s of [-1, 1]) { const c = Math.cos(e.rot), si = Math.sin(e.rot); enemy('v1', e.x + s * .25 * e.size * c, e.y + s * .25 * e.size * si + 12, 'v1', { hd: Math.PI / 2, sp: 110, tgt: true, alt: .6 }); } if (G.tgt) G.tgt.total += 2; G.msg = { text: 'AIR-LAUNCHED', sub: 'V-1s off the Heinkels', t: 0 }; e.path = 'escort'; e.t = 9; } // two V-1s off the wings, then away
     if (e.flares && playing) { e.flT -= dt; if (e.flT <= 0) { e.flT = 3.2; G.flares.push({ x: e.x + rnd(-24, 24), y: e.y + 30, vx: rnd(-10, 10), t: 0, life: 10 }); } }
     if (e.hp < e.max * .5 && Math.random() < dt * (e.size > 80 ? 20 : 10)) G.fx.push({ k: 'smoke', x: e.x + rnd(-e.size * .2, e.size * .2), y: e.y - e.size * .1, vx: rnd(-8, 8), vy: -20, t: 0, life: 1.2, r: rnd(4, 8) * e.size / 60, drag: .5, ground: true });
     if (playing && Math.hypot(e.x - P.x, e.y - P.y) < e.size * .3 + 10) { hurtPlayer(1); damage(e, 5); }
@@ -785,7 +807,7 @@ function updateEnemies(dt, playing) {
     if (e.hp <= 0) return false;
     if (e.wait > 0) return true;
     const out = (e.y > H + 120 && e.vy > 0) || (e.y < -90 && e.vy < 0) || e.x < -260 || e.x > W + 260;
-    if (out && e.t > 1.5 && !e.keep) { const gr = G.groups[e.g]; if (gr) { gr.left--; gr.escaped = true; } return false; }
+    if (out && e.t > 1.5 && !e.keep) { const gr = G.groups[e.g]; if (gr) { gr.left--; gr.escaped = true; } if (e.tgt && G.tgt && G.mode === 'play') { G.tgt.lost++; G.msg = { text: e.type === 'v1' ? 'ONE GOT THROUGH' : 'ONE GOT AWAY', sub: '', t: 1.2 }; } return false; }
     return true;
   });
 }
@@ -849,20 +871,20 @@ function impact(b) {
 /* ---------- torpedoes: a dark streak under the water, and its wake ---------- */
 function updateTorps(dt) {
   for (const t of G.torps) {
-    t.t += dt; t.x += t.vx * dt;
+    t.t += dt; t.x += t.vx * dt; t.y += (t.vy || 0) * dt;
     for (const s of G.ships) if (!s.sunk && Math.abs(t.x - s.x) < s.B / 2 + 1 && Math.abs(t.y - s.y) < s.L * .5) {
       t.dead = true; hitShip(s);
       explode(t.x, t.y, .9, true); Snd.boom(2); G.fx.push({ k: 'splash', x: t.x, y: t.y, vx: 0, vy: 0, t: 0, life: 1.4, r: 16, ground: true }); break;
     }
   }
-  G.torps = G.torps.filter(t => !t.dead && t.x > -30 && t.x < W + 30);
+  G.torps = G.torps.filter(t => !t.dead && t.x > -30 && t.x < W + 30 && t.y > -40 && t.y < H + 40);
 }
 function drawTorps(k) {
   for (const t of G.torps) {
-    const d = Math.sign(t.vx), len = Math.min(70, t.t * 80), x0 = t.x - d * len, g = cx.createLinearGradient(x0 * k, 0, t.x * k, 0);
+    const sp = Math.hypot(t.vx, t.vy || 0) || 1, ux = t.vx / sp, uy = (t.vy || 0) / sp, len = Math.min(70, t.t * 80), x0 = t.x - ux * len, y0 = t.y - uy * len, g = cx.createLinearGradient(x0 * k, y0 * k, t.x * k, t.y * k);
     g.addColorStop(0, 'rgba(236,244,246,0)'); g.addColorStop(1, 'rgba(236,244,246,.75)');
-    cx.strokeStyle = g; cx.lineWidth = 2.4 * k; cx.beginPath(); cx.moveTo(x0 * k, t.y * k); cx.lineTo(t.x * k, t.y * k); cx.stroke();
-    cx.fillStyle = 'rgba(20,26,30,.85)'; ell(cx, (t.x + d * 3) * k, t.y * k, 4 * k, 1.3 * k); cx.fill();
+    cx.strokeStyle = g; cx.lineWidth = 2.4 * k; cx.beginPath(); cx.moveTo(x0 * k, y0 * k); cx.lineTo(t.x * k, t.y * k); cx.stroke();
+    cx.save(); cx.translate((t.x + ux * 3) * k, (t.y + uy * 3) * k); cx.rotate(Math.atan2(uy, ux)); cx.fillStyle = 'rgba(20,26,30,.85)'; ell(cx, 0, 0, 4 * k, 1.3 * k); cx.fill(); cx.restore();
   }
 }
 /* ---------- the convoy ---------- */
@@ -956,6 +978,10 @@ function damage(e, d, ammo) {
   e.hp -= d; e.flash = 1; G.hits++;
   if (e.hp > 0) { Snd.hit(); return; }
   G.kills++; G.score += TYPES[e.type].score;
+  if (e.tgt && G.tgt) G.tgt.done++;
+  if (e.type === 'v1') { // the warhead goes up: too close and it takes you with it
+    explode(e.x, e.y, 2.2); G.flash = Math.max(G.flash, .3); if (Math.hypot(P.x - e.x, P.y - e.y) < 46) hurtPlayer(2); for (const w of P.wing) if (Math.hypot(w.x - e.x, w.y - e.y) < 46) hurtWingman(w);
+  }
   explode(e.x, e.y, e.size / 50);
   // the wreck falls away, spinning, and crashes below
   G.fx.push({ k: 'wreck', type: e.type, x: e.x, y: e.y, vx: e.vx * .3, vy: e.vy * .3 - 10, rot: e.rot, spin: rnd(-3, 3), size: e.size, t: 0, life: e.size > 80 ? 2 : 1.4, drag: .8, ground: true });
@@ -1126,7 +1152,7 @@ function drawBalloon(b, k0) {
   cx.fillStyle = 'rgba(255,255,255,.5)'; ell(cx, -2.2 * k, -5 * k, 1.2 * k, 4 * k); cx.fill();
   cx.restore();
 }
-const PROPS = { spitfire: [[0, -.45, .13]], bf109: [[0, -.46, .12]], ju87: [[0, -.44, .14]], he111: [[-.17, -.2, .07], [.17, -.2, .07]], bf110: [[-.19, -.235, .08], [.19, -.235, .08]], do17: [[-.16, -.215, .07], [.16, -.215, .07]], ju88: [[-.17, -.245, .075], [.17, -.245, .075]], fw200: [[-.27, -.16, .045], [-.13, -.16, .045], [.13, -.16, .045], [.27, -.16, .045]], fw190: [[0, -.45, .13]], ar196: [[0, -.44, .13]], spitfire5: [[0, -.45, .13]] };
+const PROPS = { spitfire: [[0, -.45, .13]], bf109: [[0, -.46, .12]], ju87: [[0, -.44, .14]], he111: [[-.17, -.2, .07], [.17, -.2, .07]], bf110: [[-.19, -.235, .08], [.19, -.235, .08]], do17: [[-.16, -.215, .07], [.16, -.215, .07]], ju88: [[-.17, -.245, .075], [.17, -.245, .075]], fw200: [[-.27, -.16, .045], [-.13, -.16, .045], [.13, -.16, .045], [.27, -.16, .045]], fw190: [[0, -.45, .13]], ar196: [[0, -.44, .13]], spitfire5: [[0, -.45, .13]], spitfire9: [[0, -.46, .13]], hurricane: [[0, -.44, .13]], c202: [[0, -.45, .12]], sm79: [[0, -.42, .06], [-.2, -.2, .06], [.2, -.2, .06]], ju52: [[0, -.43, .06], [-.21, -.2, .06], [.21, -.2, .06]], me323: [-.36, -.24, -.12, .12, .24, .36].map(x => [x, -.2, .035]) };
 function drawPlane(type, x, y, size, rot, bank, alpha, alt, flash, scale) {
   const k = V.s * V.dpr, sp = planeSprite(type, Math.round(size * k)), w = size * k, sc = scale || 1;
   cx.save(); cx.globalAlpha = .28 * (alpha == null ? 1 : alpha);
@@ -1150,10 +1176,10 @@ function cloud(c, sh) {
 function drawBoss(k) {
   const B = G.boss; if (!B || B.gone) return;
   const sc = B.dying ? Math.max(.35, 1 - B.dying * .2) : 1, rot = Math.PI + (B.rotD || 0);
-  drawPlane('fw200', B.x, B.y, B.S, rot, 0, 1, 2.2, 0, sc);
+  drawPlane(B.def.sprite, B.x, B.y, B.S, rot, 0, 1, 2.2, 0, sc);
   cx.save(); cx.translate(B.x * k, B.y * k); cx.rotate(rot); cx.scale(sc, sc);
   const L = B.S * k;
-  for (const e of B.engines) if (e.fire > 0) { cx.fillStyle = 'rgba(20,16,12,.7)'; ell(cx, e.x * L, -.07 * L, .03 * L, .08 * L); cx.fill(); }
+  for (const e of B.engines) if (e.fire > 0) { cx.fillStyle = 'rgba(20,16,12,.7)'; ell(cx, e.x * L, (B.def.engY || -.07) * L, .03 * L, .08 * L); cx.fill(); }
   for (const p of B.parts) {
     const x = p.lx * L, y = p.ly * L, live = !p.dead && p.phase === B.phase, pul = live ? .5 + .5 * Math.sin(G.t * 6) : 0;
     if (p.k === 'bomb') {
@@ -1170,7 +1196,10 @@ function drawBoss(k) {
       cx.save(); cx.translate(x, y); cx.rotate(p.aim - rot); cx.fillStyle = '#16181a';
       cx.fillRect(.01 * L, -.006 * L, .05 * L, .004 * L); cx.fillRect(.01 * L, .002 * L, .05 * L, .004 * L); cx.restore();
     }
-    if (p.k === 'core' && B.phase === 3 && !p.dead) { // the bomb bay is open
+    if (p.k === 'eng') { // an engine to knock out: its cowling glows while it is the target
+      if (p.dead) continue;
+    }
+    if (p.k === 'core' && B.phase === 3 && !p.dead && B.def.bay) { // the bomb bay is open
       cx.fillStyle = '#0d0f0e'; rr(cx, -.03 * L, -.02 * L, .06 * L, .2 * L, .01 * L); cx.fill();
       cx.strokeStyle = 'rgba(255,140,60,' + (.3 + pul * .4) + ')'; cx.lineWidth = .004 * L; cx.stroke();
     }
@@ -1178,6 +1207,16 @@ function drawBoss(k) {
     if (live && p.k !== 'core') { cx.strokeStyle = 'rgba(255,90,60,' + (.25 + pul * .45) + ')'; cx.lineWidth = .004 * L; ell(cx, x, y, (p.r + 3) / B.S * L, (p.r + 3) / B.S * L); cx.stroke(); } // live targets glow
   }
   cx.restore();
+}
+// a sandstorm: the air thick with dust, you can see only what is close to you
+function drawStorm(k) {
+  const S = G.storm, a = Math.min(1, S.t / 2.5, (S.T - S.t) / 2.5);
+  if (a <= 0) return;
+  const g = cx.createRadialGradient(P.x * k, P.y * k, 40 * k, P.x * k, P.y * k, 210 * k);
+  g.addColorStop(0, 'rgba(196,160,104,' + a * .15 + ')'); g.addColorStop(1, 'rgba(190,152,98,' + a * .82 + ')');
+  cx.fillStyle = g; cx.fillRect(-20 * k, -20 * k, (W + 40) * k, (H + 40) * k);
+  cx.strokeStyle = 'rgba(230,206,160,' + a * .28 + ')'; cx.lineWidth = 1.2 * k; cx.beginPath();
+  for (let i = 0; i < 40; i++) { const y = (i * 53 + G.t * 30) % H, x = ((i * 97 + G.t * 420) % (W + 120)) - 60; cx.moveTo(x * k, y * k); cx.lineTo((x + 40) * k, (y + 4) * k); } cx.stroke();
 }
 function vignette() {
   const w = W * V.s * V.dpr, h = H * V.s * V.dpr;
@@ -1206,6 +1245,7 @@ function render() {
   drawGround(k);
   for (const s of G.ships) drawShip(s, k);
   drawTorps(k);
+  for (const f of G.fx) if (f.k === 'dust') { const q = f.t / f.life, a = (1 - q) * Math.min(1, q * 6), r = f.r * (1 + q * 1.6); cx.fillStyle = ROUTE.world === 'desert' ? 'rgba(214,190,146,' + a * .5 + ')' : 'rgba(170,160,130,' + a * .38 + ')'; ell(cx, f.x * k, f.y * k, r * k, r * k); cx.fill(); }
   for (const f of G.fx) if (f.k === 'smog') { const q = f.t / f.life, a = Math.min(1, q * 5) * (1 - q), r = f.r * (1 + q * 2.2); const g = cx.createRadialGradient(f.x * k, f.y * k, 0, f.x * k, f.y * k, r * k); g.addColorStop(0, 'rgba(214,214,206,' + a * .72 + ')'); g.addColorStop(.6, 'rgba(200,200,192,' + a * .45 + ')'); g.addColorStop(1, 'rgba(200,200,192,0)'); cx.fillStyle = g; ell(cx, f.x * k, f.y * k, r * k, r * k); cx.fill(); }
   const night = M && M.night && G.mode !== 'title';
   if (night) cx.globalAlpha = .35;
@@ -1247,6 +1287,7 @@ function render() {
   }
   if (night) drawNight(k);
   drawFlakMarks(k);
+  if (G.storm) drawStorm(k);
   for (const f of G.fx) if (f.k === 'puff') { const q = f.t / f.life, a = (1 - q) * Math.min(1, q * 8); cx.fillStyle = 'rgba(28,24,22,' + a * .55 + ')'; ell(cx, f.x * k, f.y * k, f.r * (1 + q * 1.2) * k, f.r * (1 + q * 1.2) * k); cx.fill(); if (q < .15) { cx.fillStyle = 'rgba(255,150,60,' + (1 - q / .15) * .7 + ')'; ell(cx, f.x * k, f.y * k, f.r * .5 * k, f.r * .5 * k); cx.fill(); } }
   // bullets: glowing tracers, rockets with flame
   cx.lineCap = 'round';
@@ -1273,6 +1314,10 @@ function render() {
       const fl = cx.createRadialGradient(-10 * k, 0, 0, -10 * k, 0, 10 * k); fl.addColorStop(0, 'rgba(255,240,190,.95)'); fl.addColorStop(1, 'rgba(255,110,30,0)'); cx.fillStyle = fl; ell(cx, -11 * k, 0, 10 * k, 5 * k); cx.fill();
       cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#3a3c36'; rr(cx, -7 * k, -2.4 * k, 14 * k, 4.8 * k, 2.4 * k); cx.fill(); cx.fillStyle = '#7a3a26'; ell(cx, 7 * k, 0, 2.2 * k, 2.2 * k); cx.fill();
       cx.globalCompositeOperation = 'lighter'; cx.restore(); continue;
+    }
+    if (b.k === 'shot') { // a tank round: a bright streak
+      const ang = Math.atan2(b.vy, b.vx); cx.strokeStyle = 'rgba(255,200,120,.5)'; cx.lineWidth = b.r * 1.4 * k; cx.beginPath(); cx.moveTo(b.x * k, b.y * k); cx.lineTo((b.x - Math.cos(ang) * 16) * k, (b.y - Math.sin(ang) * 16) * k); cx.stroke();
+      cx.fillStyle = '#fff6d8'; ell(cx, b.x * k, b.y * k, b.r * .7 * k, b.r * .7 * k); cx.fill(); continue;
     }
     if (b.k === 'shell') { // a heavy shell: a hot core and a long glow behind
       const ang = Math.atan2(b.vy, b.vx); cx.strokeStyle = 'rgba(255,140,50,.35)'; cx.lineWidth = 9 * k; cx.beginPath(); cx.moveTo(b.x * k, b.y * k); cx.lineTo((b.x - Math.cos(ang) * 22) * k, (b.y - Math.sin(ang) * 22) * k); cx.stroke();

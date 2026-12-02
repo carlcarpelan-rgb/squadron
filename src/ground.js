@@ -19,6 +19,21 @@ const GK = {
   parked:    { hp: 3, r: 12, score: 200, coins: 2 },
   taxi:      { hp: 4, r: 12, score: 400, coins: 3 },                            // a fighter taking off: catch it on the runway
   smoke:     { hp: 4, r: 7, score: 150, coins: 1 },
+  // on the roads and in the desert
+  tank:      { hp: 12, L: 30, B: 17, r: 11, score: 400, coins: 3, gun: 'tank', armour: .6, veh: true },
+  tiger:     { hp: 40, L: 36, B: 20, r: 13, score: 1000, coins: 6, gun: 'tank88', armour: .35, veh: true },
+  truck:     { hp: 4, L: 24, B: 10, r: 8, score: 120, coins: 1, veh: true },
+  fueltruck: { hp: 3, L: 24, B: 10, r: 8, score: 150, coins: 1, veh: true, boom: true },
+  halftrack: { hp: 9, L: 28, B: 12, r: 9, score: 300, coins: 2, gun: 'light', veh: true },
+  dump:      { hp: 4, r: 13, score: 250, coins: 2, boom: true },
+  // the V-1 sites and the Atlantic Wall
+  ramp:      { hp: 26, r: 16, score: 800, coins: 6, armour: .5 },
+  ski:       { hp: 18, r: 14, score: 400, coins: 3, armour: .5 },
+  casemate:  { hp: 30, r: 14, score: 600, coins: 5, gun: 'coastal', armour: .5 },
+  tobruk:    { hp: 6, r: 8, score: 150, coins: 1, gun: 'mg' },
+  // ours: not to be shot at
+  lcvp:      { L: 18, B: 7, friendly: true, ship: true },
+  allydd:    { L: 92, B: 12, friendly: true, ship: true },
   fort:      { hp: 1, L: 240, B: 150, shield: true },                           // a rock with guns on it: the guns are what you shoot
   battleship:{ hp: 1, L: 300, B: 46, shield: true }
 };
@@ -63,6 +78,7 @@ function gSpawnList(list) {
     }
     if (where === 'sea' || (GK[kind].ship && typeof where === 'number')) X = gFind(typeof o.x === 'number' ? o.x : X, D, true);
     if (where === 'isle') X = gFind(o.x != null ? o.x : X, D, false);
+    if (where === 'road') { X = TERR.roadX(ROUTE.world, D) + (o.off || 0); if (GK[kind].veh) o.road = true; }
     if (GK[kind].ship) o.hd = o.hd != null ? o.hd : Math.PI / 2 + (ROUTE.dir < 0 ? Math.PI : 0);
     gBuild(kind, X, D, o);
   }
@@ -92,6 +108,10 @@ const gTargets = () => G.gnd.filter(o => gLive(o) && !GK[o.kind].shield);
 function updateGround(dt, playing) {
   for (const o of G.gnd) {
     if (o.par) gPlacePart(o);
+    else if (o.road && !o.dead) { // a vehicle on the road: it follows the road's bends
+      o.D += (o.v || 0) * dt; const sl = (TERR.roadX(ROUTE.world, o.D + 2) - TERR.roadX(ROUTE.world, o.D - 2)) / 4, sg = o.v < 0 ? -1 : 1;
+      o.X = TERR.roadX(ROUTE.world, o.D) + (o.off || 0); o.hd = Math.atan2(sg, sl * sg);
+    }
     else if (o.v && !o.dead) { o.X += Math.cos(o.hd) * o.v * dt; o.D += Math.sin(o.hd) * o.v * dt; }
     gScreen(o);
     o.t += dt; if (o.flash > 0) o.flash -= dt * 6;
@@ -102,6 +122,18 @@ function updateGround(dt, playing) {
     }
     if (o.par && o.par.dead) continue;
     updateSurprises(dt, o);
+    if (GK[o.kind].veh && (o.v || o.road) && Math.random() < dt * 8 && o.y > -30 && o.y < H + 30) { const back = GK[o.kind].L * .55; G.fx.push({ k: 'dust', x: o.x - Math.cos(o.sa) * back + rnd(-3, 3), y: o.y - Math.sin(o.sa) * back + rnd(-3, 3), vx: rnd(-5, 5), vy: rnd(-5, 5), t: 0, life: rnd(1.2, 2), r: rnd(4, 7), drag: .5, ground: true }); }
+    if (o.kind === 'lcvp' && o.v && !TERR.isWater(o.X + Math.cos(o.hd) * 10, o.D + Math.sin(o.hd) * 10, ROUTE.world)) o.v = 0; // run up on the beach
+    if (o.kind === 'allydd' && G.mode === 'play' && o.y > 0 && o.y < H && (o.gunT = (o.gunT || rnd(1, 3)) - dt) <= 0) { // a destroyer close in, firing on the bluffs
+      o.gunT = rnd(1.6, 3); G.fx.push({ k: 'flashb', x: o.x + Math.cos(o.sa) * 30, y: o.y + Math.sin(o.sa) * 30, vx: 0, vy: 0, t: 0, life: .1, r: 12, ground: true });
+      const t = G.gnd.filter(g => !g.dead && !GK[g.kind].friendly && g.y > 0 && g.y < H * .6); const tg = t.length ? t[(Math.random() * t.length) | 0] : null;
+      if (tg) setTimeout(() => { if (G.mode === 'play') explode(tg.x + rnd(-30, 30), tg.y + rnd(-30, 30), .6, true); }, 600);
+    }
+    if (o.kind === 'ramp' && G.mode === 'play' && o.y > 20 && o.y < H - 60 && (o.lT = (o.lT == null ? rnd(2, 5) : o.lT) - dt) <= 0) { // a V-1 off the ramp
+      o.lT = rnd(7, 10); const a = o.sa, e = enemy('v1', o.x + Math.cos(a) * 34, o.y + Math.sin(a) * 34, 'v1', { hd: a, sp: 90, noSeen: true, alt: .5 }); e.rot = a + Math.PI / 2;
+      if (!G.saidV1) { G.saidV1 = true; G.msg = { text: 'V-1 LAUNCH', sub: '', t: 0 }; }
+      for (let i = 0; i < 8; i++) G.fx.push({ k: 'smoke', x: o.x + rnd(-8, 8), y: o.y + rnd(-8, 8), vx: rnd(-20, 20), vy: rnd(-20, 20), t: 0, life: 1.5, r: rnd(6, 10), drag: 1, ground: true });
+    }
     if (o.par && o.par.kind === 'uboat' && o.par.surf < .95) continue; // its gun is manned once it is up
     if (o.hp < o.max * .5 && GK[o.kind].ship && Math.random() < dt * 5) G.fx.push({ k: 'plume', x: o.x + rnd(-6, 6), y: o.y + rnd(-6, 6), vx: rnd(8, 14), vy: rnd(-6, -2), t: 0, life: 2.6, r: rnd(3, 5), drag: .1, ground: true });
     const on = o.y > 8 && o.y < H - 70 && o.x > -6 && o.x < W + 6;
@@ -109,7 +141,7 @@ function updateGround(dt, playing) {
     if (!T.gun) continue;
     // turn to follow the plane: the light guns quickly, the big ones slowly
     const want = Math.atan2(P.y - o.y, P.x - o.x); let da = want - o.aim; da = Math.atan2(Math.sin(da), Math.cos(da));
-    const tr = T.gun === 'light' || T.gun === 'light37' ? 3 : 1.2; o.aim += clamp(da, -tr * dt, tr * dt);
+    const tr = T.gun === 'light' || T.gun === 'light37' || T.gun === 'mg' ? 3 : T.gun === 'tank' || T.gun === 'tank88' ? 1.4 : 1.2; o.aim += clamp(da, -tr * dt, tr * dt);
     if (!playing || !on || !P.alive || P.enter > 0) continue;
     o.fireT -= dt;
     if (o.fireT <= 0) gFire(o, T.gun);
@@ -149,6 +181,15 @@ function gFire(o, gun) {
     if (Math.hypot(P.x - o.x, P.y - o.y) > 270 || G.gnd.filter(x => x.burst > 0).length >= 4) { o.fireT = rnd(.3, .6); return; }
     const big = gun === 'light37'; o.fireT = rnd(1.7, 2.5) / d; o.burst = big ? 3 : 4; o.bT = 0; o.bI = big ? .17 : .085; o.bR = big ? 4.3 : 3.4; o.bS = big ? 235 : 250;
   }
+  if (gun === 'mg') { if (Math.hypot(P.x - o.x, P.y - o.y) > 240) { o.fireT = rnd(.3, .6); return; } o.fireT = rnd(1.3, 2) / d; o.burst = 5; o.bT = 0; o.bI = .07; o.bR = 3; o.bS = 280; }
+  if (gun === 'tank' || gun === 'tank88') { // the tank gun, laid on you: one round, high velocity
+    const big = gun === 'tank88'; o.fireT = (big ? rnd(2.6, 3.4) : rnd(2.8, 3.8)) / d;
+    const sp = big ? 240 : 210, a = leadAng(o.x, o.y, sp), L = GK[o.kind].L * (big ? .62 : .58) + 4;
+    shoot(o.x + Math.cos(o.aim) * L, o.y + Math.sin(o.aim) * L, a, sp, { r: big ? 5.5 : 4.5, k: 'shot', dmg: big ? 2 : 1 });
+    G.fx.push({ k: 'flashb', x: o.x + Math.cos(o.aim) * L, y: o.y + Math.sin(o.aim) * L, vx: 0, vy: 0, t: 0, life: .1, r: big ? 18 : 12, ground: true });
+    for (let i = 0; i < 4; i++) G.fx.push({ k: 'dust', x: o.x + Math.cos(o.aim) * L + rnd(-4, 4), y: o.y + Math.sin(o.aim) * L + rnd(-4, 4), vx: Math.cos(o.aim) * 20, vy: Math.sin(o.aim) * 20, t: 0, life: 1, r: rnd(4, 6), drag: 1.5, ground: true });
+    o.recoil = 1; Snd.tone(big ? 80 : 110, .3, 'sawtooth', .07, 40); return;
+  }
   if (gun === 'heavy') { // the shell is fused to burst where you are going; the batteries take turns
     if (G.flak.length >= 2) { o.fireT = rnd(.4, .9); return; }
     o.fireT = rnd(3, 3.8) / d;
@@ -173,9 +214,9 @@ function hitGround(b) {
   for (const o of G.gnd) {
     if (!gLive(o) || o.y < -20 || o.y > H + 20) continue;
     const T = GK[o.kind];
-    if (T.shield || (o.kind === 'uboat' && o.surf < .5) || (o.par && o.par.kind === 'uboat' && o.par.surf < .5)) continue;
+    if (T.shield || T.friendly || (o.kind === 'uboat' && o.surf < .5) || (o.par && o.par.kind === 'uboat' && o.par.surf < .5)) continue;
     let hit;
-    if (T.ship) { const dx = b.x - o.x, dy = b.y - o.y, c = Math.cos(o.sa), s = Math.sin(o.sa), u = dx * c + dy * s, v = -dx * s + dy * c; hit = Math.abs(u) < T.L / 2 && Math.abs(v) < T.B / 2 + 1; if (hit && o.parts && o.parts.some(p => gLive(p) && Math.hypot(b.x - p.x, b.y - p.y) < GK[p.kind].r)) hit = false; }
+    if (T.ship || T.veh) { const dx = b.x - o.x, dy = b.y - o.y, c = Math.cos(o.sa), s = Math.sin(o.sa), u = dx * c + dy * s, v = -dx * s + dy * c; hit = Math.abs(u) < T.L / 2 && Math.abs(v) < T.B / 2 + 1; if (hit && o.parts && o.parts.some(p => gLive(p) && Math.hypot(b.x - p.x, b.y - p.y) < GK[p.kind].r)) hit = false; }
     else hit = Math.hypot(b.x - o.x, b.y - o.y) < (o.r || T.r);
     if (!hit) continue;
     let d = b.d; if (T.armour && b.k === 'b' && b.ammo !== 'ap') { d *= T.armour; if (Snd.rate('arm', 90)) Snd.ping(); }
@@ -207,7 +248,11 @@ function gKill(o, scored) {
     for (let i = 0; i < (T.coins || 0); i++) G.items.push({ k: 'coin', x: o.x + rnd(-10, 10), y: o.y + rnd(-10, 10), vx: rnd(-50, 50), vy: rnd(-70, 0), t: 0 });
     if ((o.kind === 'coastal' || o.kind === 'turret') && RNG() < .25) G.items.push({ k: P.hp < P.max ? 'repair' : 'roll', x: o.x, y: o.y, vx: 0, vy: 20, t: 0 });
   }
-  if (o.tgt && G.tgt) { G.tgt.done++; G.msg = { text: GK[o.kind].ship ? 'SHIP SUNK' : 'TARGET DESTROYED', sub: G.tgt.done + ' of ' + G.tgt.need, t: 1.4 }; }
+  if (T.boom) { // fuel: it goes up, and takes what is near it
+    explode(o.x, o.y, 1.6); G.flash = Math.max(G.flash, .2);
+    for (const g of G.gnd) if (g !== o && gLive(g) && !GK[g.kind].shield && !GK[g.kind].friendly && Math.hypot(g.x - o.x, g.y - o.y) < 36) gDamage(g, 8);
+  }
+  if (o.tgt && G.tgt) { G.tgt.done++; if (T.ship || G.tgt.done === G.tgt.need) G.msg = { text: G.tgt.done === G.tgt.need ? G.tgt.what : 'SHIP SUNK', sub: G.tgt.done + ' of ' + G.tgt.need, t: 1.2 }; }
   if (o.parts) for (const p of o.parts) if (!p.dead) { p.dead = true; p.deadT = 0; }
   // a fort or a ship that has lost all its guns
   const par = o.par;
@@ -220,17 +265,51 @@ const SHIP_ART = {
   tanker: c => paintTanker(c, GK.tanker.L, GK.tanker.B),
   flakship: c => paintFlakShip(c, GK.flakship.L, GK.flakship.B),
   uboat: c => paintUboat(c, GK.uboat.L, GK.uboat.B),
+  lcvp: c => paintLcvp(c, GK.lcvp.L, GK.lcvp.B), allydd: c => paintDestroyer(c, GK.allydd.L, GK.allydd.B),
   sboat: c => paintSboat(c, GK.sboat.L, GK.sboat.B)
 };
 const PIT_ART = { flak: [22, paintFlakPit, 1.2], flak37: [20, paintFlakTower, 1.15], heavy: [30, paintHeavyPit, 1.15], coastal: [32, paintCoastalPit, 1.1] }; // painted bigger than they can be hit
 const pitScale = o => o.kind === 'parked' || o.kind === 'smoke' ? 1 : o.tub ? (o.par && o.par.kind === 'uboat' ? .75 : 1) : (PIT_ART[o.kind] || [0, 0, 1])[2];
-const pitSprite = (kind, k) => { const [r, paint, sc] = PIT_ART[kind]; return gaSprite('pit_' + kind, r * sc, r * sc, k, c => { c.scale(sc, sc); paint(c); }); };
+const pitSprite = (kind, k) => { const [r, paint, sc] = PIT_ART[kind]; return gaSprite('pit_' + kind + gaTheme, r * sc, r * sc, k, c => { c.scale(sc, sc); paint(c); }); };
+const themeOf = w => w === 'desert' ? 'sand' : 'green';
+const VEH_ART = {
+  tank: (c, pal) => paintTankHull(c, GK.tank.L, GK.tank.B, pal, false), tiger: (c, pal) => paintTankHull(c, GK.tiger.L, GK.tiger.B, pal, true),
+  truck: (c, pal) => paintTruck(c, GK.truck.L, GK.truck.B, pal, false), fueltruck: (c, pal) => paintTruck(c, GK.fueltruck.L, GK.fueltruck.B, pal, true),
+  halftrack: (c, pal) => paintHalftrack(c, GK.halftrack.L, GK.halftrack.B, pal)
+};
+function drawVehicle(o, k) {
+  const T = GK[o.kind], pal = VPAL[gaTheme], VS = 1.3, s = gaSprite('veh_' + o.kind + gaTheme, (T.L / 2 + 3) * VS, (T.B / 2 + 3) * VS, k, c => { c.scale(VS, VS); VEH_ART[o.kind](c, pal); }); // drawn larger than they can be hit
+  cx.save(); cx.translate((o.x + 2.5) * k, (o.y + 3) * k); cx.rotate(o.sa); cx.fillStyle = 'rgba(30,20,10,.32)'; rr(cx, -T.L / 2 * VS * k, -T.B / 2 * VS * k, T.L * VS * k, T.B * VS * k, 3 * k); cx.fill(); cx.restore(); // a hard desert shadow
+  gaDraw(s, o.x, o.y, o.sa, k);
+  if (o.dead) { // burnt out: blackened, smoking
+    cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.fillStyle = 'rgba(20,16,12,.72)'; rr(cx, -T.L / 2 * VS * k, -T.B / 2 * VS * k, T.L * VS * k, T.B * VS * k, 2 * k); cx.fill(); cx.restore();
+    scorch(o, k, T.r); return;
+  }
+  if (o.kind === 'tank' || o.kind === 'tiger') drawTankTurret(o, k * VS, o.kind === 'tiger', pal, 1 / VS);
+  if (o.kind === 'halftrack') { const sv = o.x, sy = o.y; o.x = sv - Math.cos(o.sa) * 5; o.y = sy - Math.sin(o.sa) * 5; const kind = o.kind; o.kind = 'flak'; o.tub = true; drawGunTop(o, k); o.kind = kind; o.tub = false; o.x = sv; o.y = sy; }
+  if (o.flash > 0) { cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = o.flash * .5; gaDraw(s, o.x, o.y, o.sa, k); cx.restore(); }
+  if (o.tgt) { cx.strokeStyle = 'rgba(255,90,60,' + (.2 + .2 * Math.sin(G.t * 5)) + ')'; cx.lineWidth = 1 * k; cx.setLineDash([4 * k, 3 * k]); ell(cx, o.x * k, o.y * k, (T.L * .75) * k, (T.L * .75) * k); cx.stroke(); cx.setLineDash([]); }
+}
+const SITE_ART = { ramp: [48, 14, paintRamp], ski: [32, 14, paintSki], casemate: [28, 28, paintCasemate], tobruk: [11, 11, paintTobruk], dump: [17, 13, paintDump] };
+function drawSite(o, k) {
+  const [hw, hh, paint] = SITE_ART[o.kind], s = gaSprite('site_' + o.kind + gaTheme, hw, hh, k, paint);
+  gaDraw(s, o.x, o.y, o.sa, k);
+  if (o.dead) { scorch(o, k, GK[o.kind].r * 1.2); return; }
+  if (o.kind === 'casemate') { // the gun in the embrasure, traversing only as far as the walls allow
+    let d = o.aim - o.sa; d = Math.atan2(Math.sin(d), Math.cos(d)); const a = o.sa + clamp(d, -.55, .55);
+    cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(a); cx.scale(k, k); cx.fillStyle = '#22241f'; cx.fillRect(12 - (o.recoil || 0) * 4, -1.4, 20, 2.8); cx.fillRect(30 - (o.recoil || 0) * 4, -1.9, 2.6, 3.8); cx.restore();
+  }
+  if (o.kind === 'tobruk') { cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.aim); cx.scale(k, k); cx.fillStyle = '#1e201c'; cx.fillRect(1, -.45, 9, .9); crew(cx, -1, 0, 0); cx.restore(); }
+  if (o.flash > 0) { cx.globalCompositeOperation = 'lighter'; cx.fillStyle = 'rgba(255,220,160,' + o.flash * .45 + ')'; ell(cx, o.x * k, o.y * k, (GK[o.kind].r + 4) * k, (GK[o.kind].r + 4) * k); cx.fill(); cx.globalCompositeOperation = 'source-over'; }
+  if (o.tgt) { cx.strokeStyle = 'rgba(255,90,60,' + (.2 + .2 * Math.sin(G.t * 5)) + ')'; cx.lineWidth = 1 * k; cx.setLineDash([4 * k, 3 * k]); ell(cx, o.x * k, o.y * k, (GK[o.kind].r + 8) * k, (GK[o.kind].r + 8) * k); cx.stroke(); cx.setLineDash([]); }
+}
 function drawGround(k) {
+  gaTheme = themeOf(ROUTE.world);
   for (const o of G.gnd) if (o.kind === 'battleship' && o.y > -260 && o.y < H + 260) drawNets(o, k);
   for (const o of G.gnd) {
     if (o.par || o.y < -170 || o.y > H + 170) continue;
     const T = GK[o.kind];
-    if (T.ship) drawGShip(o, k); else if (o.kind === 'fort') drawFort(o, k); else if (o.kind === 'battleship') drawBattleship(o, k); else drawGun(o, k);
+    if (T.ship) drawGShip(o, k); else if (T.veh) drawVehicle(o, k); else if (SITE_ART[o.kind]) drawSite(o, k); else if (o.kind === 'fort') drawFort(o, k); else if (o.kind === 'battleship') drawBattleship(o, k); else drawGun(o, k);
     if (o.parts && !(o.kind === 'uboat' && o.surf < .7)) for (const p of o.parts) drawGun(p, k);
   }
 }
@@ -297,7 +376,7 @@ function drawGShip(o, k) {
   cx.drawImage(s.cv, -s.hw * k, -s.hh * k, 2 * s.hw * k, 2 * s.hh * k);
   if (o.flash > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = o.flash * .5; cx.drawImage(s.cv, -s.hw * k, -s.hh * k, 2 * s.hw * k, 2 * s.hh * k); }
   cx.restore();
-  if (o.tgt && !o.dead) { cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.strokeStyle = 'rgba(255,90,60,' + (.22 + .22 * Math.sin(G.t * 5)) + ')'; cx.lineWidth = 1.2 * k; cx.setLineDash([5 * k, 4 * k]); ell(cx, 0, 0, (L * .58) * k, (B * 1.05) * k); cx.stroke(); cx.restore(); }
+  if (o.tgt && !o.dead && !T.friendly) { cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.strokeStyle = 'rgba(255,90,60,' + (.22 + .22 * Math.sin(G.t * 5)) + ')'; cx.lineWidth = 1.2 * k; cx.setLineDash([5 * k, 4 * k]); ell(cx, 0, 0, (L * .58) * k, (B * 1.05) * k); cx.stroke(); cx.restore(); }
 }
 function drawFort(o, k) {
   const T = GK.fort, f = o.face || 1, s = gaSprite('fort' + f, T.L / 2 + 8, T.B / 2 + 8, k, c => paintFort(c, T.L, T.B, f));
@@ -335,6 +414,24 @@ const EVENTS = {
     for (let i = 0; i < (o.n || 3); i++) gBuild('taxi', TERR.NAF_X + (i - 1) * 4, TERR.NAF_D + 150 + i * 6, { hd: -Math.PI / 2, v: 0, type: 'fw190', size: 40, wait: i * 2.2, mark: true });
     G.msg = { text: 'SCRAMBLE!', sub: 'Fighters are taking off', t: 0 }; Snd.radio(); Snd.siren();
   },
+  storm(o) { G.storm = { t: 0, T: o.T || 18 }; G.msg = { text: 'SANDSTORM', sub: 'A ghibli is blowing in', t: 0 }; Snd.radio(); },
+  scatter(o) { // the column breaks off the road and runs for it across the desert
+    for (const g of G.gnd) if (g.road && !g.dead && g.y > -120 && g.y < H) { g.road = false; g.hd += (Math.random() < .5 ? -1 : 1) * rnd(.9, 1.5); g.v = rnd(28, 40); }
+    G.msg = { text: 'THEY ARE SCATTERING', sub: 'The column is leaving the road', t: 0 }; Snd.radio();
+  },
+  mas(o) { // Italian torpedo boats running in at the convoy from ahead
+    const xs = G.ships.filter(s => !s.sunk).map(s => s.x); for (let i = 0; i < (o.n || 3); i++) { const [X, D] = at((xs[i % Math.max(1, xs.length)] || W / 2) + rnd(-20, 20), -50 - i * 60); gBuild('sboat', X, D, { hd: -Math.PI / 2, v: 70, torp: true }); }
+    G.msg = { text: 'MAS BOATS!', sub: 'Torpedo boats, going for the ships', t: 0 }; Snd.radio();
+  },
+  tigers(o) { // heavy tanks come over the rise
+    for (let i = 0; i < (o.n || 2); i++) { const [X, D] = at(W * (.3 + .4 * i) + rnd(-20, 20), -50 - i * 30); gBuild('tiger', X, D, { hd: -Math.PI / 2 * ROUTE.dir, v: 10, tgt: !!o.tgt }); if (o.tgt && G.tgt) G.tgt.total++; }
+    G.msg = { text: 'TIGERS!', sub: 'Heavy tanks. Only cannon will stop them.', t: 0 }; Snd.radio();
+  },
+  priller(o) { // two fighters right down on the beach, strafing along it
+    spawnWave([0, 'cross', 'fw190', 2, { from: 1, y: o.y || 360 }]); for (const e of G.enemies) if (e.g === groupId) e.alt = .3;
+    G.msg = { text: 'TWO FOCKE-WULFS', sub: 'Strafing along the beach', t: 0 }; Snd.radio();
+  },
+  v1salvo(o) { spawnWave([0, 'v1s', 'v1', o.n || 5, { tgt: true }]); if (G.tgt) G.tgt.total += o.n || 5; G.msg = { text: 'A SALVO', sub: 'Five at once from the coast', t: 0 }; Snd.siren(); },
   smoke(o) { // the smoke generators on the shores open up, and the fjord fills with smoke
     for (const g of G.gnd) if (g.kind === 'smoke') g.on = true;
     G.msg = { text: 'SMOKE SCREEN', sub: 'They are hiding her', t: 0 }; Snd.radio();
@@ -349,6 +446,10 @@ function updateSurprises(dt, o) {
       o.fired = true; const s = G.ships.filter(x => !x.sunk).sort((a, b) => Math.abs(a.y - o.y) - Math.abs(b.y - o.y))[0];
       if (s) { const d = Math.sign(s.x - o.x); for (const dy of [-6, 6]) G.torps.push({ x: o.x + d * 30, y: s.y + dy * .5 + (o.y - s.y) * .1, vx: d * 80, t: 0 }); Snd.splash(); }
     }
+  }
+  if (o.kind === 'sboat' && o.torp && !o.fired && !o.dead) { // a torpedo at whichever ship is ahead of it
+    const s = G.ships.find(x => !x.sunk && Math.abs(x.x - o.x) < 26 && x.y - o.y > 50 && x.y - o.y < 190);
+    if (s) { o.fired = true; G.torps.push({ x: o.x, y: o.y + 22, vx: 0, vy: 150, t: 0 }); Snd.splash(); }
   }
   if (o.kind === 'taxi' && !o.dead) { // rolling, faster and faster, then off the ground and into the fight
     if (o.wait > 0) { o.wait -= dt; return; }
