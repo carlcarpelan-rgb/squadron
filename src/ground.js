@@ -7,14 +7,20 @@
 
 const GK = {
   flak:      { hp: 6, r: 10, score: 150, coins: 2, gun: 'light' },
-  heavy:     { hp: 10, r: 12, score: 250, coins: 3, gun: 'heavy' },
-  coastal:   { hp: 24, r: 15, score: 500, coins: 5, gun: 'coastal', armour: .5 },
-  turret:    { hp: 40, r: 13, score: 900, coins: 6, gun: 'main', armour: .5 },   // a battleship's main turret
-  freighter: { hp: 16, L: 54, B: 11, score: 400, coins: 4, ship: true },
-  flakship:  { hp: 22, L: 46, B: 10, score: 500, coins: 5, ship: true },
+  flak37:    { hp: 9, r: 10, score: 200, coins: 2, gun: 'light37' },
+  heavy:     { hp: 12, r: 12, score: 250, coins: 3, gun: 'heavy' },
+  coastal:   { hp: 28, r: 15, score: 500, coins: 5, gun: 'coastal', armour: .5 },
+  turret:    { hp: 46, r: 16, score: 900, coins: 6, gun: 'main', armour: .5 },   // a battleship's main turret
+  freighter: { hp: 22, L: 110, B: 20, score: 400, coins: 4, ship: true },
+  tanker:    { hp: 26, L: 124, B: 20, score: 500, coins: 4, ship: true },
+  flakship:  { hp: 26, L: 96, B: 18, score: 500, coins: 5, ship: true },
+  uboat:     { hp: 14, L: 72, B: 10, score: 800, coins: 6, ship: true },
+  sboat:     { hp: 6, L: 42, B: 9, score: 300, coins: 3, ship: true },
   parked:    { hp: 3, r: 12, score: 200, coins: 2 },
-  fort:      { hp: 1, L: 104, B: 64, shield: true },                            // a concrete platform: its guns are what you shoot
-  battleship:{ hp: 1, L: 236, B: 38, shield: true }
+  taxi:      { hp: 4, r: 12, score: 400, coins: 3 },                            // a fighter taking off: catch it on the runway
+  smoke:     { hp: 4, r: 7, score: 150, coins: 1 },
+  fort:      { hp: 1, L: 240, B: 150, shield: true },                           // a rock with guns on it: the guns are what you shoot
+  battleship:{ hp: 1, L: 300, B: 46, shield: true }
 };
 
 /* ---------- placing things on the map ---------- */
@@ -48,7 +54,7 @@ function gSpawnList(list) {
     const o = Object.assign({}, o0 || {}), D = ROUTE.d0 + ROUTE.dir * (M.scroll * t + H + 50);
     let X = typeof where === 'number' ? where : W / 2;
     if (where === 'L' || where === 'R' || where === 'C') {
-      const fx = TERR.fjordX(D), fw = TERR.fjordW(D), off = o.off || 0, room = kind === 'fort' ? 62 : 22;
+      const fx = TERR.fjordX(D), fw = TERR.fjordW(D), off = o.off || 0, room = kind === 'fort' ? 75 : 22;
       // a bank that would put it off the screen: the other bank instead
       if (where !== 'C' && (where === 'L' ? fx - fw / 2 - 18 - off < room : fx + fw / 2 + 18 + off > W - room)) where = where === 'L' ? 'R' : 'L';
       X = where === 'C' ? fx + off : fx + (where === 'L' ? -1 : 1) * (fw / 2 + 18 + off);
@@ -63,17 +69,19 @@ function gSpawnList(list) {
 }
 function gBuild(kind, X, D, o) {
   const g = gAdd(kind, X, D, o);
-  if (kind === 'flakship') { gPart(g, 'flak', 0, 13, { tub: true }); gPart(g, 'flak', 0, -14, { tub: true }); }
-  if (kind === 'fort') { // three coastal guns along the front, a pair of light guns and an 88 behind
+  if (kind === 'flakship') for (const ly of [30, -10, -36]) gPart(g, 'flak', 0, ly, { tub: true });
+  if (kind === 'uboat') gPart(g, 'flak', 0, 6, { tub: true, hp: 4, max: 4 });
+  if (kind === 'sboat') gPart(g, 'flak', 0, 9, { tub: true, hp: 3, max: 3 });
+  if (kind === 'fort') { // three coastal guns facing the water, two light guns and an 88 on the landward side
     g.hd = Math.PI / 2;
     const f = o.face || 1;
-    for (const ly of [-34, 0, 34]) gPart(g, 'coastal', f * 16, ly, { face: f, hp: 30, max: 30 });
-    gPart(g, 'flak', -f * 20, -26); gPart(g, 'flak', -f * 20, 26); gPart(g, 'heavy', -f * 24, 0);
+    for (const ly of [-76, 0, 76]) gPart(g, 'coastal', f * 36, ly, { face: f, hp: 34, max: 34 });
+    gPart(g, 'flak', -f * 42, -72); gPart(g, 'flak', -f * 42, 72); gPart(g, 'heavy', -f * 38, 4);
   }
-  if (kind === 'battleship') {
-    for (const [ly, nm] of [[86, 'Anton'], [58, 'Bruno'], [-58, 'Caesar'], [-86, 'Dora']]) gPart(g, 'turret', 0, ly, { name: nm, rear: ly < 0 });
-    for (const s of [-1, 1]) { gPart(g, 'heavy', s * 12, 18, { tub: true, hp: 12, max: 12 }); gPart(g, 'heavy', s * 12, -24, { tub: true, hp: 12, max: 12 }); }
-    for (const [lx, ly] of [[-13, 38], [13, 38], [-13, -40], [13, -40], [0, 108], [0, -108], [-14, 2], [14, 2]]) gPart(g, 'flak', lx, ly, { tub: true });
+  if (kind === 'battleship') { // Anton and Bruno forward, Dora and Caesar aft (the raised one drawn over the lower)
+    for (const [ly, nm] of [[99, 'Anton'], [75, 'Bruno'], [-106, 'Dora'], [-82, 'Caesar']]) gPart(g, 'turret', 0, ly, { name: nm });
+    for (const s of [-1, 1]) for (const ly of [27, -16]) gPart(g, 'heavy', s * 16, ly, { tub: true, hp: 14, max: 14 });
+    for (const [lx, ly] of [[0, 120], [0, -130], [-18, 58], [18, 58], [-18, -62], [18, -62], [-19, 2], [19, 2]]) gPart(g, 'flak', lx, ly, { tub: true });
   }
   return g;
 }
@@ -93,17 +101,19 @@ function updateGround(dt, playing) {
       continue;
     }
     if (o.par && o.par.dead) continue;
+    updateSurprises(dt, o);
+    if (o.par && o.par.kind === 'uboat' && o.par.surf < .95) continue; // its gun is manned once it is up
     if (o.hp < o.max * .5 && GK[o.kind].ship && Math.random() < dt * 5) G.fx.push({ k: 'plume', x: o.x + rnd(-6, 6), y: o.y + rnd(-6, 6), vx: rnd(8, 14), vy: rnd(-6, -2), t: 0, life: 2.6, r: rnd(3, 5), drag: .1, ground: true });
     const on = o.y > 8 && o.y < H - 70 && o.x > -6 && o.x < W + 6;
     const T = GK[o.kind];
     if (!T.gun) continue;
     // turn to follow the plane: the light guns quickly, the big ones slowly
     const want = Math.atan2(P.y - o.y, P.x - o.x); let da = want - o.aim; da = Math.atan2(Math.sin(da), Math.cos(da));
-    o.aim += clamp(da, -(T.gun === 'light' ? 3 : 1.2) * dt, (T.gun === 'light' ? 3 : 1.2) * dt);
+    const tr = T.gun === 'light' || T.gun === 'light37' ? 3 : 1.2; o.aim += clamp(da, -tr * dt, tr * dt);
     if (!playing || !on || !P.alive || P.enter > 0) continue;
     o.fireT -= dt;
     if (o.fireT <= 0) gFire(o, T.gun);
-    if (o.burst > 0) { o.bT -= dt; if (o.bT <= 0) { o.bT = .085; o.burst--; const a = leadAng(o.x, o.y, 250) + rnd(-.06, .06); shoot(o.x + Math.cos(o.aim) * 9, o.y + Math.sin(o.aim) * 9, a, 250, { r: 3.4 }); G.fx.push({ k: 'muzzle', x: o.x + Math.cos(o.aim) * 10, y: o.y + Math.sin(o.aim) * 10, vx: 0, vy: 0, t: 0, life: .05, r: 4 }); if (Snd.rate('flk', 70)) Snd.eshot(); } }
+    if (o.burst > 0) { o.bT -= dt; if (o.bT <= 0) { o.bT = o.bI || .085; o.burst--; const sp = o.bS || 250, a = leadAng(o.x, o.y, sp) + rnd(-.06, .06), m = o.kind === 'flak37' ? 17 : 14; shoot(o.x + Math.cos(o.aim) * m, o.y + Math.sin(o.aim) * m, a, sp, { r: o.bR || 3.4 }); G.fx.push({ k: 'muzzle', x: o.x + Math.cos(o.aim) * m, y: o.y + Math.sin(o.aim) * m, vx: 0, vy: 0, t: 0, life: .05, r: 4 }); o.recoil = .5; if (Snd.rate('flk', 70)) Snd.eshot(); } }
   }
   // scrolling: what passes below the screen is behind us
   if (!orbiting()) for (const o of G.gnd) if (!o.par && o.y > H + 110) {
@@ -134,10 +144,10 @@ function leadAng(x, y, sp) {
   return Math.atan2(P.y + P.vy * t * .8 - y, P.x + P.vx * t * .8 - x);
 }
 function gFire(o, gun) {
-  const d = 1 + ((G.diff || 1) - 1) * .5; // the guns on the ground get better more slowly than the fighters
-  if (gun === 'light') { // in range only, and never more than three firing at once
-    if (Math.hypot(P.x - o.x, P.y - o.y) > 270 || G.gnd.filter(x => x.burst > 0).length >= 3) { o.fireT = rnd(.3, .6); return; }
-    o.fireT = rnd(1.7, 2.5) / d; o.burst = 4; o.bT = 0;
+  const d = 1 + ((G.diff || 1) - 1) * .7; // the guns on the ground get better a little more slowly than the fighters
+  if (gun === 'light' || gun === 'light37') { // in range only, and never more than three firing at once
+    if (Math.hypot(P.x - o.x, P.y - o.y) > 270 || G.gnd.filter(x => x.burst > 0).length >= 4) { o.fireT = rnd(.3, .6); return; }
+    const big = gun === 'light37'; o.fireT = rnd(1.7, 2.5) / d; o.burst = big ? 3 : 4; o.bT = 0; o.bI = big ? .17 : .085; o.bR = big ? 4.3 : 3.4; o.bS = big ? 235 : 250;
   }
   if (gun === 'heavy') { // the shell is fused to burst where you are going; the batteries take turns
     if (G.flak.length >= 2) { o.fireT = rnd(.4, .9); return; }
@@ -163,7 +173,7 @@ function hitGround(b) {
   for (const o of G.gnd) {
     if (!gLive(o) || o.y < -20 || o.y > H + 20) continue;
     const T = GK[o.kind];
-    if (T.shield) continue;
+    if (T.shield || (o.kind === 'uboat' && o.surf < .5) || (o.par && o.par.kind === 'uboat' && o.par.surf < .5)) continue;
     let hit;
     if (T.ship) { const dx = b.x - o.x, dy = b.y - o.y, c = Math.cos(o.sa), s = Math.sin(o.sa), u = dx * c + dy * s, v = -dx * s + dy * c; hit = Math.abs(u) < T.L / 2 && Math.abs(v) < T.B / 2 + 1; if (hit && o.parts && o.parts.some(p => gLive(p) && Math.hypot(b.x - p.x, b.y - p.y) < GK[p.kind].r)) hit = false; }
     else hit = Math.hypot(b.x - o.x, b.y - o.y) < (o.r || T.r);
@@ -195,7 +205,7 @@ function gKill(o, scored) {
   if (scored) {
     G.score += T.score || 0;
     for (let i = 0; i < (T.coins || 0); i++) G.items.push({ k: 'coin', x: o.x + rnd(-10, 10), y: o.y + rnd(-10, 10), vx: rnd(-50, 50), vy: rnd(-70, 0), t: 0 });
-    if ((o.kind === 'coastal' || o.kind === 'turret') && RNG() < .4) G.items.push({ k: P.hp < P.max ? 'repair' : 'roll', x: o.x, y: o.y, vx: 0, vy: 20, t: 0 });
+    if ((o.kind === 'coastal' || o.kind === 'turret') && RNG() < .25) G.items.push({ k: P.hp < P.max ? 'repair' : 'roll', x: o.x, y: o.y, vx: 0, vy: 20, t: 0 });
   }
   if (o.tgt && G.tgt) { G.tgt.done++; G.msg = { text: GK[o.kind].ship ? 'SHIP SUNK' : 'TARGET DESTROYED', sub: G.tgt.done + ' of ' + G.tgt.need, t: 1.4 }; }
   if (o.parts) for (const p of o.parts) if (!p.dead) { p.dead = true; p.deadT = 0; }
@@ -204,148 +214,101 @@ function gKill(o, scored) {
   if (par && GK[par.kind].shield && !par.dead && par.parts.every(p => p.dead)) { par.dead = true; par.deadT = 0; G.shake = 1; G.flash = .4; for (let i = 0; i < 5; i++) explode(par.x + rnd(-30, 30), par.y + rnd(-20, 20), 1.2, i > 0); }
 }
 
-/* ---------- drawing ---------- */
+/* ---------- drawing (the painters are in groundart.js) ---------- */
+const SHIP_ART = {
+  freighter: c => paintFreighter(c, GK.freighter.L, GK.freighter.B, { hull: '#3b3430', deck: '#6e5d49', steel: '#7a7266', house: '#dcd5c5', funnel: '#262220', band: '#a03a2a', hatch: '#565b42' }),
+  tanker: c => paintTanker(c, GK.tanker.L, GK.tanker.B),
+  flakship: c => paintFlakShip(c, GK.flakship.L, GK.flakship.B),
+  uboat: c => paintUboat(c, GK.uboat.L, GK.uboat.B),
+  sboat: c => paintSboat(c, GK.sboat.L, GK.sboat.B)
+};
+const PIT_ART = { flak: [22, paintFlakPit, 1.2], flak37: [20, paintFlakTower, 1.15], heavy: [30, paintHeavyPit, 1.15], coastal: [32, paintCoastalPit, 1.1] }; // painted bigger than they can be hit
+const pitScale = o => o.kind === 'parked' || o.kind === 'smoke' ? 1 : o.tub ? (o.par && o.par.kind === 'uboat' ? .75 : 1) : (PIT_ART[o.kind] || [0, 0, 1])[2];
+const pitSprite = (kind, k) => { const [r, paint, sc] = PIT_ART[kind]; return gaSprite('pit_' + kind, r * sc, r * sc, k, c => { c.scale(sc, sc); paint(c); }); };
 function drawGround(k) {
+  for (const o of G.gnd) if (o.kind === 'battleship' && o.y > -260 && o.y < H + 260) drawNets(o, k);
   for (const o of G.gnd) {
-    if (o.y < -140 || o.y > H + 140 || o.par) continue;
+    if (o.par || o.y < -170 || o.y > H + 170) continue;
     const T = GK[o.kind];
     if (T.ship) drawGShip(o, k); else if (o.kind === 'fort') drawFort(o, k); else if (o.kind === 'battleship') drawBattleship(o, k); else drawGun(o, k);
-    if (o.parts) for (const p of o.parts) drawGun(p, k);
+    if (o.parts && !(o.kind === 'uboat' && o.surf < .7)) for (const p of o.parts) drawGun(p, k);
   }
 }
-// ground shading helper: the shadow a thing throws to the bottom right
-const gShadow = (x, y, rx, ry, a) => { cx.fillStyle = 'rgba(10,14,10,' + (a || .28) + ')'; ell(cx, x, y, rx, ry); cx.fill(); };
 function drawGun(o, k) {
-  const x = o.x * k, y = o.y * k, T = GK[o.kind];
-  if (o.recoil > 0) o.recoil = Math.max(0, o.recoil - .08);
-  if (o.dead) {
-    if (o.kind === 'parked') { const sp = planeSprite(o.type || 'bf109', Math.round(o.size * k)); cx.save(); cx.translate(x, y); cx.rotate(o.sa + Math.PI / 2); cx.globalAlpha = .8; cx.drawImage(sp.shadow, -o.size * k / 2, -o.size * k / 2, o.size * k, o.size * k); cx.restore(); }
-    cx.fillStyle = 'rgba(24,20,16,.7)'; ell(cx, x, y, (o.r || T.r) * .9 * k, (o.r || T.r) * .8 * k); cx.fill();
+  const T = GK[o.kind], hr = o.r || T.r;
+  if (o.recoil > 0) o.recoil = Math.max(0, o.recoil - .06);
+  if (o.kind === 'taxi') { // on its wheels, rolling; lifting off at the end
+    const lift = clamp(((o.run || 0) - 170) / 60, 0, 1);
+    if (o.dead) { scorch(o, k, 10); return; }
+    drawPlane(o.type, o.x, o.y, o.size * (1 + lift * .15), o.sa + Math.PI / 2, 0, 1, .1 + lift * .8, o.flash);
+    if (o.v > 20) { cx.fillStyle = 'rgba(200,190,160,' + Math.min(.35, o.v / 300) + ')'; ell(cx, (o.x - Math.cos(o.sa) * 24) * k, (o.y - Math.sin(o.sa) * 24) * k, 10 * k, 10 * k); cx.fill(); } // the prop wash blowing up dust
     return;
   }
-  const fl = o.flash > 0 ? o.flash : 0;
   if (o.kind === 'parked') {
-    // an earth revetment open towards the runway, and the aircraft in it
-    cx.save(); cx.translate(x, y); cx.rotate(o.sa);
-    cx.fillStyle = 'rgba(70,64,46,.85)'; cx.beginPath(); cx.arc(-2 * k, 0, 17 * k, Math.PI * .55, Math.PI * 1.45); cx.arc(-2 * k, 0, 13 * k, Math.PI * 1.45, Math.PI * .55, true); cx.closePath(); cx.fill();
-    cx.restore();
-    drawPlane(o.type || 'bf109', o.x, o.y, o.size, o.sa - Math.PI / 2 + Math.PI, 0, 1, .12, fl);
+    if (!o.dead) { // an earth revetment open towards the runway
+      const rv = Math.round(o.size * .55); gaDraw(gaSprite('revet' + rv, rv + 8, rv + 8, k, c => paintRevetment(c, rv)), o.x, o.y, o.sa, k);
+      drawPlane(o.type || 'bf109', o.x, o.y, o.size, o.sa + Math.PI / 2, 0, 1, .12, o.flash);
+    } else { const sp = planeSprite(o.type || 'bf109', Math.round(o.size * k)); cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa + Math.PI / 2); cx.globalAlpha = .75; cx.drawImage(sp.shadow, -o.size * k / 2, -o.size * k / 2, o.size * k, o.size * k); cx.restore(); scorch(o, k, o.size * .3); }
     return;
   }
-  if (o.kind === 'flak') {
-    if (o.tub) { gShadow(x + 1.2 * k, y + 1.6 * k, 7.5 * k, 7.5 * k); cx.fillStyle = '#6f777b'; ell(cx, x, y, 7 * k, 7 * k); cx.fill(); cx.strokeStyle = 'rgba(0,0,0,.45)'; cx.lineWidth = 1 * k; cx.stroke(); cx.fillStyle = '#3c4244'; ell(cx, x, y, 5 * k, 5 * k); cx.fill(); }
-    else { // a ring of sandbags
-      gShadow(x + 2 * k, y + 2.5 * k, 11 * k, 11 * k);
-      for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, bx = x + Math.cos(a) * 9 * k, by = y + Math.sin(a) * 9 * k; cx.fillStyle = i % 2 ? '#a99b74' : '#998c66'; cx.save(); cx.translate(bx, by); cx.rotate(a + Math.PI / 2); ell(cx, 0, 0, 2.6 * k, 1.7 * k); cx.fill(); cx.restore(); }
-      cx.fillStyle = '#4a4638'; ell(cx, x, y, 6.6 * k, 6.6 * k); cx.fill();
-    }
-    cx.save(); cx.translate(x, y); cx.rotate(o.aim);
-    cx.fillStyle = '#2c302c'; ell(cx, 0, 0, 3.4 * k, 3.4 * k); cx.fill();
-    cx.fillStyle = '#5c6258'; cx.fillRect(-1.5 * k, -3.6 * k, 3 * k, 7.2 * k); // the shield
-    cx.fillStyle = '#1b1d1c'; for (const dy of [-1.7, -.6, .6, 1.7]) cx.fillRect(1.5 * k, (dy - .3) * k, 8.5 * k, .6 * k);
-    cx.restore();
-  } else if (o.kind === 'heavy') {
-    if (o.tub) { gShadow(x + 1.2 * k, y + 1.6 * k, 9.5 * k, 9.5 * k); cx.fillStyle = '#6f777b'; ell(cx, x, y, 9 * k, 9 * k); cx.fill(); cx.strokeStyle = 'rgba(0,0,0,.45)'; cx.lineWidth = 1 * k; cx.stroke(); }
-    else { // an earth berm, eight-sided, and the gun on its cross of outriggers
-      gShadow(x + 2 * k, y + 3 * k, 14 * k, 14 * k);
-      cx.fillStyle = '#7d7254'; poly(cx, Array.from({ length: 16 }, (_, i) => i % 2 ? y + Math.sin(Math.floor(i / 2) / 8 * TAU + .39) * 13 * k : x + Math.cos(Math.floor(i / 2) / 8 * TAU + .39) * 13 * k)); cx.fill();
-      cx.fillStyle = '#5a5340'; ell(cx, x, y, 9.5 * k, 9.5 * k); cx.fill();
-      cx.strokeStyle = '#3a3a30'; cx.lineWidth = 1.6 * k; cx.beginPath(); for (const a of [.785, 2.356]) { cx.moveTo(x - Math.cos(a) * 8 * k, y - Math.sin(a) * 8 * k); cx.lineTo(x + Math.cos(a) * 8 * k, y + Math.sin(a) * 8 * k); } cx.stroke();
-    }
-    cx.save(); cx.translate(x, y); cx.rotate(o.aim);
-    cx.fillStyle = '#3c4238'; rr(cx, -4 * k, -3 * k, 8 * k, 6 * k, 1.5 * k); cx.fill();
-    cx.fillStyle = '#1e211e'; cx.fillRect((2 - (o.recoil || 0) * 3) * k, -.8 * k, 15 * k, 1.6 * k); cx.fillRect((16 - (o.recoil || 0) * 3) * k, -1.2 * k, 2.4 * k, 2.4 * k);
-    cx.restore();
-  } else if (o.kind === 'coastal' || o.kind === 'turret') {
-    const big = o.kind === 'turret';
-    if (!big && !o.par) { // a concrete casemate facing the water
-      cx.save(); cx.translate(x, y); cx.rotate(o.sa + (o.face || 1) * Math.PI / 2);
-      gShadow(3 * k, 4 * k, 17 * k, 15 * k, .35);
-      cx.fillStyle = '#8f8b80'; rr(cx, -15 * k, -13 * k, 30 * k, 26 * k, 5 * k); cx.fill();
-      const g = cx.createLinearGradient(-15 * k, -13 * k, 15 * k, 13 * k); g.addColorStop(0, 'rgba(255,255,240,.18)'); g.addColorStop(1, 'rgba(0,0,0,.25)'); cx.fillStyle = g; cx.fill();
-      cx.fillStyle = 'rgba(70,84,52,.55)'; ell(cx, -6 * k, 5 * k, 7 * k, 4 * k); cx.fill(); ell(cx, 7 * k, -6 * k, 5 * k, 3 * k); cx.fill(); // camouflage paint
-      cx.restore();
-    }
-    cx.save(); cx.translate(x, y);
-    if (big) { cx.rotate(o.aim); gShadow(2 * k, 3 * k, 13 * k, 11 * k, .35); cx.fillStyle = '#7d858a'; poly(cx, [-11 * k, -10 * k, 6 * k, -10 * k, 12 * k, -5 * k, 12 * k, 5 * k, 6 * k, 10 * k, -11 * k, 10 * k]); cx.fill(); cx.strokeStyle = 'rgba(0,0,0,.5)'; cx.lineWidth = 1 * k; cx.stroke(); cx.fillStyle = 'rgba(255,255,255,.14)'; cx.fillRect(-10 * k, -9 * k, 18 * k, 4 * k); cx.fillStyle = '#25292b'; for (const dy of [-4, 4]) cx.fillRect((11 - (o.recoil || 0) * 4) * k, (dy - 1.2) * k, 24 * k, 2.4 * k); }
-    else { cx.fillStyle = '#5e5d56'; ell(cx, 0, 0, 8 * k, 8 * k); cx.fill(); cx.fillStyle = 'rgba(255,255,240,.18)'; ell(cx, -2 * k, -2 * k, 4 * k, 4 * k); cx.fill(); cx.rotate(o.aim); cx.fillStyle = '#222523'; cx.fillRect((5 - (o.recoil || 0) * 4) * k, -1.7 * k, 22 * k, 3.4 * k); cx.fillRect((25 - (o.recoil || 0) * 4) * k, -2.3 * k, 3 * k, 4.6 * k); }
-    cx.restore();
+  if (o.kind === 'smoke') { // a smoke generator: a drum on the shore
+    cx.save(); cx.translate(o.x * k, o.y * k); cx.scale(k, k);
+    cx.fillStyle = 'rgba(0,0,0,.3)'; ell(cx, 1, 1.4, 4.4, 4.4); cx.fill(); cx.fillStyle = o.dead ? '#2a2620' : '#5c5f52'; ell(cx, 0, 0, 4, 4); cx.fill(); cx.fillStyle = 'rgba(255,255,230,.25)'; ell(cx, -1, -1, 1.6, 1.6); cx.fill();
+    cx.restore(); return;
   }
-  if (fl > 0) { cx.globalCompositeOperation = 'lighter'; cx.fillStyle = 'rgba(255,220,160,' + fl * .5 + ')'; ell(cx, x, y, (o.r || T.r) * k, (o.r || T.r) * k); cx.fill(); cx.globalCompositeOperation = 'source-over'; }
-  if (o.final || o.mark) { cx.strokeStyle = 'rgba(255,90,60,' + (.25 + .3 * Math.sin(G.t * 6)) + ')'; cx.lineWidth = 1 * k; ell(cx, x, y, ((o.r || T.r) + 3) * k, ((o.r || T.r) + 3) * k); cx.stroke(); }
+  const art = PIT_ART[o.kind];
+  const ts = pitScale(o);
+  if (o.tub) gaDraw(gaSprite('tub' + (o.kind === 'heavy' ? 8 : 6) + ts, 9 * ts, 9 * ts, k, c => { c.scale(ts, ts); paintTub(c, o.kind === 'heavy' ? 8 : 6); }), o.x, o.y, 0, k, o.dead ? .6 : 1);
+  else if (art) gaDraw(pitSprite(o.kind, k), o.x, o.y, o.sa, k);
+  if (o.dead) { scorch(o, k, hr); return; }
+  drawGunTop(o, k);
+  if (o.flash > 0) { cx.globalCompositeOperation = 'lighter'; cx.fillStyle = 'rgba(255,220,160,' + o.flash * .45 + ')'; ell(cx, o.x * k, o.y * k, (hr + 4) * k, (hr + 4) * k); cx.fill(); cx.globalCompositeOperation = 'source-over'; }
+}
+function scorch(o, k, r) { // what is left: blackened, the wreck of the gun twisted
+  cx.save(); cx.translate(o.x * k, o.y * k); cx.scale(k, k);
+  const g = cx.createRadialGradient(0, 0, 0, 0, 0, r * 1.5); g.addColorStop(0, 'rgba(16,12,10,.85)'); g.addColorStop(.6, 'rgba(30,24,18,.55)'); g.addColorStop(1, 'rgba(30,24,18,0)');
+  cx.fillStyle = g; ell(cx, 0, 0, r * 1.5, r * 1.5); cx.fill();
+  cx.strokeStyle = '#1c1c1a'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(-r * .4, -r * .2); cx.lineTo(r * .7, r * .3); cx.moveTo(-r * .2, r * .5); cx.lineTo(r * .3, -r * .6); cx.stroke();
+  if (o.deadT < 5) { cx.globalCompositeOperation = 'lighter'; cx.fillStyle = 'rgba(255,120,40,' + (.18 + Math.random() * .14) * (1 - o.deadT / 5) + ')'; for (let i = 0; i < 3; i++) { ell(cx, Math.sin(i * 2.1) * r * .3, Math.cos(i * 1.7) * r * .3, r * .16, r * .16); cx.fill(); } cx.globalCompositeOperation = 'source-over'; }
+  cx.restore();
 }
 function drawGShip(o, k) {
-  const T = GK[o.kind], L = T.L, B = T.B, sink = o.dead ? o.deadT : 0, a = o.dead ? Math.max(0, 1 - sink / 3.5) : 1;
+  const T = GK[o.kind], L = T.L, B = T.B, sink = o.dead ? o.deadT : 0;
+  let a = o.dead ? Math.max(0, 1 - sink / 4) : 1;
+  if (o.kind === 'uboat') { // surfacing and diving; before that only the feather of a periscope
+    if (o.surf < .3 && !o.dead) { cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.scale(k, k); cx.strokeStyle = 'rgba(240,248,250,.7)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(-14, -3); cx.lineTo(6, 0); cx.lineTo(-14, 3); cx.stroke(); cx.fillStyle = '#222'; ell(cx, 6, 0, 1, 1); cx.fill(); cx.restore(); }
+    a *= o.surf != null ? o.surf : 1;
+  }
+  if (a <= .01 && !o.dead) return;
   cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.scale(k, k);
   if (o.dead) { cx.fillStyle = 'rgba(18,20,18,' + Math.min(.3, sink * .12) + ')'; ell(cx, 0, 0, L * .5 + Math.min(sink, 5) * 2, B * .8 + Math.min(sink, 5) * 1.5); cx.fill(); }
-  cx.globalAlpha = a;
-  if (o.v && !o.dead) { // the wake: a widening V of white water behind, a bow wave in front
-    const wk = cx.createLinearGradient(-L * .5, 0, -L * 1.9, 0); wk.addColorStop(0, 'rgba(236,244,246,.42)'); wk.addColorStop(1, 'rgba(236,244,246,0)'); cx.fillStyle = wk;
-    poly(cx, [-L * .45, -B * .4, -L * 1.9, -B * 1.3, -L * 1.9, -B * .9, -L * .5, -B * .1, -L * .5, B * .1, -L * 1.9, B * .9, -L * 1.9, B * 1.3, -L * .45, B * .4]); cx.fill();
-    cx.fillStyle = 'rgba(240,248,250,.6)'; ell(cx, L * .5, 0, 1.4, B * .5); cx.fill();
+  const sp = Math.abs(o.v || 0);
+  if (sp > 1 && !o.dead && a > .5) { // the wake: two lines of white water spreading behind, a bow wave
+    const len = L * (.9 + sp / 40), w = B * (.9 + sp / 60), wk = cx.createLinearGradient(-L * .5, 0, -L * .5 - len, 0); wk.addColorStop(0, 'rgba(236,244,246,.45)'); wk.addColorStop(1, 'rgba(236,244,246,0)'); cx.fillStyle = wk;
+    poly(cx, [-L * .45, -B * .42, -L * .5 - len, -w, -L * .5 - len, -w * .6, -L * .5, -B * .08, -L * .5, B * .08, -L * .5 - len, w * .6, -L * .5 - len, w, -L * .45, B * .42]); cx.fill();
+    cx.fillStyle = 'rgba(236,244,246,.25)'; ell(cx, -L * .5 - len * .3, 0, len * .3, B * .3); cx.fill();
+    cx.strokeStyle = 'rgba(240,248,250,.6)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(L * .2, -B * .55); cx.quadraticCurveTo(L * .44, -B * .3, L * .5 + 1, 0); cx.quadraticCurveTo(L * .44, B * .3, L * .2, B * .55); cx.stroke();
   }
-  const hull = [L * .5, 0, L * .32, -B / 2, -L * .46, -B / 2, -L * .5, -B * .3, -L * .5, B * .3, -L * .46, B / 2, L * .32, B / 2];
-  cx.fillStyle = 'rgba(0,8,16,.35)'; cx.save(); cx.translate(1.5, 2); poly(cx, hull); cx.fill(); cx.restore();
-  if (o.kind === 'freighter') {
-    cx.fillStyle = '#403830'; poly(cx, hull); cx.fill();
-    cx.fillStyle = '#5e5040'; for (const t of [.22, .02, -.3]) cx.fillRect(L * t - L * .07, -B * .3, L * .14, B * .6); // hatches
-    cx.strokeStyle = 'rgba(0,0,0,.35)'; cx.lineWidth = .5; for (const t of [.22, .02, -.3]) for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(L * t - L * .07, i * B * .15); cx.lineTo(L * t + L * .07, i * B * .15); cx.stroke(); }
-    cx.fillStyle = '#d6cfbf'; cx.fillRect(-L * .17, -B * .34, L * .12, B * .68); cx.fillStyle = '#26221e'; ell(cx, -L * .12, 0, B * .17, B * .17); cx.fill(); // the bridge and the funnel
-    cx.fillStyle = '#6a2e22'; cx.fillRect(-L * .5, -B * .3, L * .03, B * .6);
-  } else {
-    cx.fillStyle = '#5b646a'; poly(cx, hull); cx.fill();
-    cx.fillStyle = '#7c868c'; cx.fillRect(-L * .12, -B * .28, L * .2, B * .56); cx.fillStyle = '#2e3236'; ell(cx, -L * .04, 0, B * .16, B * .16); cx.fill();
-  }
-  const g = cx.createLinearGradient(0, -B / 2, 0, B / 2); g.addColorStop(0, 'rgba(255,255,240,.14)'); g.addColorStop(1, 'rgba(0,0,0,.2)'); cx.fillStyle = g; poly(cx, hull); cx.fill();
-  cx.strokeStyle = 'rgba(10,12,12,.7)'; cx.lineWidth = .8; poly(cx, hull); cx.stroke();
-  if (o.flash > 0) { cx.globalCompositeOperation = 'lighter'; cx.fillStyle = 'rgba(255,200,120,' + o.flash * .5 + ')'; poly(cx, hull); cx.fill(); cx.globalCompositeOperation = 'source-over'; }
-  if (o.tgt && !o.dead) { cx.strokeStyle = 'rgba(255,90,60,' + (.2 + .25 * Math.sin(G.t * 5)) + ')'; cx.lineWidth = 1; ell(cx, 0, 0, L * .6, B * 1.2); cx.stroke(); }
   cx.restore();
+  // the shadow on the water, then the ship
+  cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.globalAlpha = a * (o.dead ? .9 : 1);
+  cx.fillStyle = 'rgba(0,8,16,.3)'; cx.save(); cx.scale(k, k); cx.translate(2, 2.6); hullPath(cx, L, B, .2, B * .42); cx.fill(); cx.restore();
+  const s = gaSprite('ship_' + o.kind, L / 2 + 2, B / 2 + 2, k, SHIP_ART[o.kind]);
+  cx.drawImage(s.cv, -s.hw * k, -s.hh * k, 2 * s.hw * k, 2 * s.hh * k);
+  if (o.flash > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = o.flash * .5; cx.drawImage(s.cv, -s.hw * k, -s.hh * k, 2 * s.hw * k, 2 * s.hh * k); }
+  cx.restore();
+  if (o.tgt && !o.dead) { cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.strokeStyle = 'rgba(255,90,60,' + (.22 + .22 * Math.sin(G.t * 5)) + ')'; cx.lineWidth = 1.2 * k; cx.setLineDash([5 * k, 4 * k]); ell(cx, 0, 0, (L * .58) * k, (B * 1.05) * k); cx.stroke(); cx.restore(); }
 }
 function drawFort(o, k) {
-  const T = GK.fort;
-  cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.scale(k, k);
-  cx.fillStyle = 'rgba(10,14,10,.3)'; rr(cx, -T.L / 2 + 4, -T.B / 2 + 5, T.L, T.B, 10); cx.fill();
-  cx.fillStyle = o.dead ? '#5e5a52' : '#8a867c'; rr(cx, -T.L / 2, -T.B / 2, T.L, T.B, 10); cx.fill();
-  const g = cx.createLinearGradient(-T.L / 2, -T.B / 2, T.L / 2, T.B / 2); g.addColorStop(0, 'rgba(255,255,240,.16)'); g.addColorStop(1, 'rgba(0,0,0,.22)'); cx.fillStyle = g; cx.fill();
-  cx.strokeStyle = 'rgba(0,0,0,.35)'; cx.lineWidth = .8; for (const t of [-.3, 0, .3]) { cx.beginPath(); cx.moveTo(T.L * t, -T.B / 2); cx.lineTo(T.L * t, T.B / 2); cx.stroke(); }
-  cx.fillStyle = 'rgba(64,78,48,.5)'; for (const [a, b2, r1, r2] of [[-30, 14, 16, 8], [24, -16, 14, 9], [40, 18, 10, 6]]) { ell(cx, a, b2, r1, r2); cx.fill(); }
-  cx.restore();
-}
-// the battleship, drawn once into a canvas of its own (bow to the right), then turned with the ground
-function battleshipSprite(k) {
-  const key = 'bship' + k.toFixed(3);
-  if (V[key]) return V[key];
-  const T = GK.battleship, L = T.L, B = T.B, s = 2 * k, cv2 = mkCanvas((L + 8) * s, (B + 8) * s), c = cv2.getContext('2d');
-  c.translate((L + 8) / 2 * s, (B + 8) / 2 * s); c.scale(s, s);
-  const hull = []; for (let i = 0; i <= 40; i++) { const u = -1 + i / 20, x = u * L / 2, w = B / 2 * (u > .35 ? Math.sqrt(Math.max(0, 1 - Math.pow((u - .35) / .65, 2))) : u < -.82 ? .82 + (u + 1) * .9 : 1); hull.push([x, w]); }
-  const path = () => { c.beginPath(); hull.forEach(([x, w], i) => i ? c.lineTo(x, -w) : c.moveTo(x, -w)); for (let i = hull.length - 1; i >= 0; i--) c.lineTo(hull[i][0], hull[i][1]); c.closePath(); };
-  // grey and dark-grey splinter camouflage on the hull sides, a wooden deck down the middle
-  c.save(); path(); c.clip();
-  c.fillStyle = '#6b7378'; c.fillRect(-L, -B, L * 2, B * 2);
-  c.fillStyle = '#4a5156'; const R = mulberry32(1941); for (let n = 0; n < 9; n++) { const x0 = (R() - .5) * L; poly(c, [x0, -B, x0 + 20 + R() * 20, -B, x0 + 6 + R() * 26, B, x0 - 12, B]); c.fill(); }
-  c.fillStyle = '#a89676'; c.fillRect(-L * .44, -B * .36, L * .84, B * .72);
-  c.strokeStyle = 'rgba(60,46,30,.35)'; c.lineWidth = .3; for (let y = -B * .34; y < B * .36; y += 1.6) { c.beginPath(); c.moveTo(-L * .44, y); c.lineTo(L * .4, y); c.stroke(); }
-  c.fillStyle = '#8a8f8c'; c.fillRect(L * .36, -B * .2, L * .1, B * .4); // the forecastle in steel
-  const g = c.createLinearGradient(0, -B / 2, 0, B / 2); g.addColorStop(0, 'rgba(255,255,240,.16)'); g.addColorStop(.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); c.fillStyle = g; c.fillRect(-L, -B, L * 2, B * 2);
-  c.restore();
-  path(); c.strokeStyle = 'rgba(10,12,12,.85)'; c.lineWidth = .9; c.stroke();
-  // the superstructure: the tower, the funnel, the boats and the catapult
-  c.fillStyle = '#7f878b'; rr(c, -L * .2, -B * .3, L * .36, B * .6, 4); c.fill(); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = .6; c.stroke();
-  c.fillStyle = '#9aa2a5'; rr(c, L * .02, -B * .18, L * .12, B * .36, 3); c.fill(); c.stroke();
-  c.fillStyle = '#5a6064'; ell(c, L * .08, 0, 5, 5); c.fill();
-  c.fillStyle = '#353a3d'; rr(c, -L * .1, -B * .14, L * .09, B * .28, 3); c.fill(); c.fillStyle = '#1c1e20'; rr(c, -L * .09, -B * .1, L * .07, B * .2, 2); c.fill(); // the funnel
-  c.fillStyle = '#c8c4b4'; for (const s2 of [-1, 1]) { rr(c, -L * .18, s2 * B * .22 - 2, 14, 4, 2); c.fill(); }
-  c.strokeStyle = '#3a3e40'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-L * .2, -B * .4); c.lineTo(-L * .2, B * .4); c.stroke();
-  V[key] = { c: cv2, s }; return V[key];
+  const T = GK.fort, f = o.face || 1, s = gaSprite('fort' + f, T.L / 2 + 8, T.B / 2 + 8, k, c => paintFort(c, T.L, T.B, f));
+  cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa); cx.drawImage(s.cv, -s.hw * k, -s.hh * k, 2 * s.hw * k, 2 * s.hh * k); cx.restore();
 }
 function drawBattleship(o, k) {
-  const T = GK.battleship, sp = battleshipSprite(k);
+  const T = GK.battleship, s = gaSprite('bship', T.L / 2 + 2, T.B / 2 + 2, k, c => paintBattleship(c, T.L, T.B));
   cx.save(); cx.translate(o.x * k, o.y * k); cx.rotate(o.sa);
-  cx.fillStyle = 'rgba(236,244,246,.35)'; ell(cx, T.L / 2 * k, 0, 3 * k, T.B * .45 * k); cx.fill();
-  cx.fillStyle = 'rgba(0,8,16,.35)'; ell(cx, 3 * k, 4 * k, T.L / 2 * k, T.B / 2 * k); cx.fill();
-  cx.drawImage(sp.c, -(T.L + 8) / 2 * k, -(T.B + 8) / 2 * k, (T.L + 8) * k, (T.B + 8) * k);
-  if (o.dead) { cx.fillStyle = 'rgba(20,18,16,.45)'; ell(cx, 0, 0, T.L * .4 * k, T.B * .45 * k); cx.fill(); }
+  cx.fillStyle = 'rgba(0,8,16,.35)'; cx.save(); cx.scale(k, k); cx.translate(3, 4); hullPath(cx, T.L, T.B, .28, T.B * .45); cx.fill(); cx.restore();
+  cx.drawImage(s.cv, -s.hw * k, -s.hh * k, 2 * s.hw * k, 2 * s.hh * k);
+  if (o.dead) { cx.fillStyle = 'rgba(20,18,16,.4)'; cx.save(); cx.scale(k, k); hullPath(cx, T.L, T.B, .28, T.B * .45); cx.fill(); cx.restore(); }
   cx.restore();
 }
 function drawFlakMarks(k) { // the 88s' shells on their way up: a small dark dot climbing, and the ring where it will burst
@@ -354,6 +317,45 @@ function drawFlakMarks(k) { // the 88s' shells on their way up: a small dark dot
     cx.fillStyle = 'rgba(30,24,20,' + (.4 + q * .5) + ')'; ell(cx, x * k, y * k, (1.2 + q * 1.4) * k, (1.2 + q * 1.4) * k); cx.fill();
     cx.strokeStyle = 'rgba(40,30,26,' + (.12 + q * .3) + ')'; cx.lineWidth = 1 * k; ell(cx, f.x * k, f.y * k, (25 + (1 - q) * 20) * k, (25 + (1 - q) * 20) * k); cx.stroke();
   }
+}
+
+/* ---------- surprises: things that happen in the middle of a mission ---------- */
+const at = (x, y) => screenToGround(x, y);
+const EVENTS = {
+  uboat(o) { // a periscope, then a U-boat surfaces: it fights on the surface a while, and at a convoy it fires torpedoes
+    const [X, D] = at(o.x, o.y), u = gBuild('uboat', X, D, { hd: Math.PI / 2 * ROUTE.dir, v: M.scroll * .95, surf: 0, stay: o.stay || 10, torp: !!o.torp, mark: true });
+    u.v = (ROUTE.dir > 0 ? 1 : -1) * M.scroll * .95; u.hd = Math.PI / 2;
+    G.msg = { text: 'U-BOAT!', sub: o.torp ? 'Surfacing by the convoy' : 'Surfacing in the Leads', t: 0 }; Snd.radio();
+  },
+  sboats(o) { // E-boats racing down the fjord at us, their guns going
+    for (let i = 0; i < (o.n || 3); i++) { const [X0, D] = at(W / 2, -60 - i * 70), X = TERR.fjordX(D) + (i - 1) * 16; gBuild('sboat', X, D, { hd: -Math.PI / 2, v: 75 }); }
+    G.msg = { text: 'E-BOATS!', sub: 'Coming down the fjord', t: 0 }; Snd.radio();
+  },
+  scramble(o) { // fighters rolling down the runway: shoot them before they are off the ground
+    for (let i = 0; i < (o.n || 3); i++) gBuild('taxi', TERR.NAF_X + (i - 1) * 4, TERR.NAF_D + 150 + i * 6, { hd: -Math.PI / 2, v: 0, type: 'fw190', size: 40, wait: i * 2.2, mark: true });
+    G.msg = { text: 'SCRAMBLE!', sub: 'Fighters are taking off', t: 0 }; Snd.radio(); Snd.siren();
+  },
+  smoke(o) { // the smoke generators on the shores open up, and the fjord fills with smoke
+    for (const g of G.gnd) if (g.kind === 'smoke') g.on = true;
+    G.msg = { text: 'SMOKE SCREEN', sub: 'They are hiding her', t: 0 }; Snd.radio();
+  }
+};
+function updateSurprises(dt, o) {
+  if (o.kind === 'uboat') {
+    const t = o.t;
+    o.surf = t < 2.4 ? 0 : t < 4 ? (t - 2.4) / 1.6 : t < 4 + o.stay ? 1 : Math.max(0, 1 - (t - 4 - o.stay) / 1.6);
+    if (t > 5.6 + o.stay && !o.dead) o.gone = true; // dived: gone
+    if (o.torp && !o.fired && t > 5.5 && o.surf === 1) { // two torpedoes at the nearest ship
+      o.fired = true; const s = G.ships.filter(x => !x.sunk).sort((a, b) => Math.abs(a.y - o.y) - Math.abs(b.y - o.y))[0];
+      if (s) { const d = Math.sign(s.x - o.x); for (const dy of [-6, 6]) G.torps.push({ x: o.x + d * 30, y: s.y + dy * .5 + (o.y - s.y) * .1, vx: d * 80, t: 0 }); Snd.splash(); }
+    }
+  }
+  if (o.kind === 'taxi' && !o.dead) { // rolling, faster and faster, then off the ground and into the fight
+    if (o.wait > 0) { o.wait -= dt; return; }
+    o.v = Math.min(115, o.v + 34 * dt); o.run = (o.run || 0) + o.v * dt;
+    if (o.run > 230) { o.gone = true; const e = enemy('fw190', o.x, o.y, 'hunt', { hd: o.sa, side: RNG() < .5 ? 1 : -1, stay: 16, alt: .3 }); e.vx = Math.cos(o.sa) * 150; e.vy = Math.sin(o.sa) * 150; }
+  }
+  if (o.kind === 'smoke' && o.on && !o.dead && Math.random() < dt * 1.3) G.fx.push({ k: 'smog', x: o.x, y: o.y, vx: rnd(-6, 6), vy: rnd(-6, 6), t: 0, life: rnd(11, 15), r: rnd(14, 20), drag: .05, ground: true });
 }
 
 /* ---------- missions that set up something special ---------- */
@@ -366,5 +368,6 @@ const SETUPS = {
       const DD = D + dd, XX = gFind(TERR.fjordX(DD) + side * (TERR.fjordW(DD) / 2 + 26), DD, false);
       gAdd(kind, XX, DD, {});
     }
+    for (const [dd, side] of [[-150, -1], [-40, 1], [60, -1], [170, 1], [-230, 1], [250, -1]]) { const DD = D + dd; gAdd('smoke', gFind(TERR.fjordX(DD) + side * (TERR.fjordW(DD) / 2 + 8), DD, false), DD, {}); } // smoke generators along the water
   }
 };

@@ -168,6 +168,7 @@ Object.assign(MISSIONS, {
       [58, 'four', 'bf109', 4, { x: .6, red: true }], [65, 'sweep', 'bf109', 5, { from: -1 }], [72, 'heavy', 'bf110', 3, {}],
       [79, 'rise', 'bf109', 4, {}], [86, 'floats', 'ar196', 3, { from: -1, y: 150 }], [92, 'four', 'bf109', 4, { x: .5 }]
     ],
+    events: [[50, 'uboat', { x: 250, y: 150, stay: 11 }]],
     final: [98, 'ground', null, 0, {}, 'THE ESCORT', 'Two flak ships guard the last freighter']
   },
   nor2: {
@@ -183,7 +184,7 @@ Object.assign(MISSIONS, {
       [49, 'heavy', 'L'], [52, 'freighter', 'C', { off: 10 }], [55, 'coastal', 'R'], [58, 'flak', 'L'], [62, 'coastal', 'L'], [63, 'flak', 'R'],
       [67, 'heavy', 'R'], [71, 'flakship', 'C'], [75, 'coastal', 'R'], [76, 'coastal', 'L'], [80, 'flak', 'L'], [83, 'heavy', 'L'], [86, 'flak', 'R'],
       [90, 'coastal', 'R'], [92, 'flak', 'L'],
-      [101, 'fort', 'R', { off: 22, final: true, hold: { y: 250, T: 999 } }]
+      [101, 'fort', 'R', { off: 48, final: true, hold: { y: 230, T: 999 } }]
     ],
     waves: [
       [4, 'v', 'bf109', 4, { x: .5 }], [10, 'four', 'bf109', 4, { x: .6 }], [17, 'heavy', 'bf110', 2, { rockets: true }],
@@ -192,6 +193,7 @@ Object.assign(MISSIONS, {
       [68, 'pass', 'bf109', 4, { side: 1 }], [75, 'rise', 'bf109', 4, {}], [82, 'heavy', 'bf110', 2, { rockets: true, red: true }],
       [90, 'four', 'bf109', 4, { x: .5 }], [112, 'pass', 'bf109', 4, { side: -1 }], [126, 'heavy', 'bf110', 2, { rockets: true }]
     ],
+    events: [[44, 'sboats', { n: 3 }], [84, 'sboats', { n: 2 }]],
     final: [101, 'ground', null, 0, {}, 'THE FORT', 'Three coastal guns on Måløy island']
   },
   nor3: {
@@ -199,7 +201,7 @@ Object.assign(MISSIONS, {
     brief: ['Convoy PQ 18 is carrying tanks and aircraft to Russia, round the North Cape. The Luftwaffe has torpedo bombers in the north of Norway, and they come in low over the water, in a long line abreast.',
       'Stay with the ships and stop the torpedo bombers before they drop. A torpedo already running can still be stopped.'],
     start: { text: 'CONVOY ESCORT', sub: '13 September 1942 · the Barents Sea' },
-    route: { d0: 0, dir: 1, world: 'arctic' }, scroll: 30, obj: 'convoy',
+    route: { d0: 0, dir: 1, world: 'arctic' }, scroll: 30, fighter: 'bf110', obj: 'convoy',
     win: ['Convoy through', 'PQ 18 sails on towards Archangel. The comb was broken short of the ships.'],
     waves: [
       [8, 'torp', 'he111', 2, { from: -1, y: 160 }], [14, 'divebomb', 'ju88', 3, {}], [20, 'torp', 'he111', 3, { from: 1, y: 220 }],
@@ -207,6 +209,7 @@ Object.assign(MISSIONS, {
       [50, 'block', 'ju88', 3, { bomb: true }], [57, 'torp', 'he111', 4, { from: 1, y: 200 }], [64, 'divebomb', 'ju88', 4, { red: true }],
       [71, 'torp', 'he111', 3, { from: -1, y: 180 }], [72, 'torp', 'he111', 3, { from: 1, y: 260 }], [81, 'block', 'ju88', 4, { bomb: true }], [88, 'divebomb', 'ju88', 3, {}]
     ],
+    events: [[45, 'uboat', { x: 40, y: 190, stay: 9, torp: true }], [77, 'uboat', { x: 320, y: 240, stay: 9, torp: true }]],
     final: [97, 'comb', 'he111', 10, {}, 'THE GOLDEN COMB', 'Torpedo bombers, line abreast, from both sides']
   },
   nor4: {
@@ -214,11 +217,11 @@ Object.assign(MISSIONS, {
     brief: ['The bombers that hunt the Arctic convoys fly from Værnes, up the fjord. The squadron is going in low to catch them on the ground.',
       'Destroy eight aircraft at the field. The Focke-Wulfs of the defence are already up, and the field is ringed with flak.'],
     start: { text: 'GOING IN LOW', sub: 'May 1943 · Værnes' },
-    route: { d0: 0, dir: 1, world: 'norway' }, scroll: 38, obj: 'strike', need: 8, what: 'AIRCRAFT DESTROYED', short: 'Too many aircraft left intact',
+    route: { d0: 0, dir: 1, world: 'norway' }, scroll: 38, fighter: 'fw190', obj: 'strike', need: 8, what: 'AIRCRAFT DESTROYED', short: 'Too many aircraft left intact',
     win: ['Field wrecked', 'Værnes is a field of burning wrecks. Those bombers will not reach the convoys.'],
     ground: [
       [8, 'flak', 'isle', { x: 70 }], [13, 'flak', 'isle', { x: 280 }],
-      ['abs', 'heavy', NAF.X - 74, NAF.D - 10, { grp: 'field', hold: { y: 330, T: 40, grp: 'field' } }],
+      ['abs', 'heavy', NAF.X - 74, NAF.D - 10, { grp: 'field', hold: { y: 210, T: 40, grp: 'field', ev: 'scramble', evo: { n: 3 } } }],
       ['abs', 'heavy', NAF.X + 70, NAF.D + 70, {}], ['abs', 'flak', NAF.X - 60, NAF.D + 150, {}], ['abs', 'flak', NAF.X + 60, NAF.D - 150, {}],
       ['abs', 'flak', NAF.X + 64, NAF.D - 20, {}], ['abs', 'flak', NAF.X - 64, NAF.D - 140, {}],
       ...[[-30, -150, 'ju88'], [-30, -100, 'bf109'], [-30, -60, 'fw190'], [-30, 52, 'fw190'], [-30, 120, 'ju88'],
@@ -239,7 +242,7 @@ Object.assign(MISSIONS, {
     brief: ['Tirpitz is lying in Kåfjord behind her nets, and while she lies there every Arctic convoy is in danger. The Barracudas from the carriers will go in at dawn.',
       'They need her flak silenced first. Go in ahead of them and take out her guns, and keep the fighters off. Her main turrets will fire on aircraft too.'],
     start: { text: 'GO IN!', sub: '3 April 1944 · Kåfjord' },
-    route: { d0: 0, dir: 1, world: 'norway' }, scroll: 0, orbit: { X: TERR.fjordX(TIRPITZ_D), D: TIRPITZ_D }, setup: 'tirpitz', finale: 'bombers',
+    route: { d0: 0, dir: 1, world: 'norway' }, scroll: 0, fighter: 'fw190', orbit: { X: TERR.fjordX(TIRPITZ_D), D: TIRPITZ_D, cy: .3 }, setup: 'tirpitz', finale: 'bombers',
     win: ['Tirpitz hit', 'Fourteen hits on the battleship. She will not sail against the convoys for months.'],
     waves: [
       [8, 'four', 'bf109', 4, { x: .5 }], [17, 'hunt', 'fw190', 2, {}], [27, 'pass', 'bf109', 4, { side: 1 }], [36, 'hunt', 'fw190', 3, {}],
@@ -247,6 +250,7 @@ Object.assign(MISSIONS, {
       [89, 'hunt', 'fw190', 3, {}], [100, 'pass', 'fw190', 4, { side: -1, red: true }], [112, 'hunt', 'fw190', 3, {}], [124, 'four', 'fw190', 4, { x: .5 }],
       [136, 'hunt', 'fw190', 3, {}], [148, 'rise', 'fw190', 4, {}], [160, 'hunt', 'fw190', 4, {}], [175, 'four', 'fw190', 4, { x: .5 }], [190, 'hunt', 'fw190', 4, {}]
     ],
+    events: [[38, 'smoke', {}]],
     final: [2, 'ground', null, 0, {}, 'TIRPITZ', 'Silence her guns']
   }
 });

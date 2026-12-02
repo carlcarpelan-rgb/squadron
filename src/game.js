@@ -186,7 +186,7 @@ const routeY = D => H - ((D - ROUTE.d0) / ROUTE.dir - G.dist);       // where a 
 const finalAt = () => M ? M.final[0] : 120;
 const ORBIT_W = .05, ORBIT_SIZE = 1300;                       // circling: radians a second, and the ground painted for it
 const orbiting = () => M && M.orbit && G.mode !== 'title';
-const orbitC = () => [W / 2, H * .56];
+const orbitC = () => [W / 2, H * (M && M.orbit && M.orbit.cy || .56)]; // where on screen the circle turns: over Tirpitz it is high up, to leave room below
 const orbitXD = () => M && M.orbit && M.orbit.X != null ? [M.orbit.X, M.orbit.D] : [TERR.AF_X, TERR.AF_D]; // the place we circle over
 function screenToGround(x, y) { // the ground [X, D] under a point on screen
   if (!orbiting()) return [x, routeD(y)];
@@ -259,7 +259,8 @@ function startMission() {
   const idx = Math.max(0, MISSION_ORDER.indexOf(M.id));
   if (M.orbit) { const j = orbitJob(); while (!TERR.step(j, 200)); }
   G.diff = 1 + idx * .12; G.spd = Math.min(1.35, 1 + idx * .05); // the later the mission, the more and the faster they fire
-  Object.assign(G, { gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null });
+  G.hard = M.camp !== 'bob'; if (G.hard) { G.diff *= 1.35; G.spd = Math.min(1.45, G.spd * 1.08); } // after the Battle of Britain: tougher planes, better shots, bigger formations, fewer repairs
+  Object.assign(G, { gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null, ev: 0, extra: [] });
   if (M.ground) gSpawnList(M.ground);
   if (M.setup) SETUPS[M.setup]();
   for (const o of G.gnd) gScreen(o);
@@ -297,10 +298,11 @@ function enemy(type, x, y, path, extra) {
   const tp = TURRETS[extra.leader ? 'leader' : type];
   if (tp && !extra.noTurret) extra.turrets = tp.map(([lx, ly]) => ({ lx, ly, hp: extra.leader ? 10 : 7, aim: Math.PI / 2, fireT: rnd(1, 2), burst: 0, bT: 0, flash: 0 }));
   const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp: T.hp, max: T.hp, t: 0, path, fireT: rnd(T.fire[0], T.fire[1]) * .6, size: T.size, flash: 0, rot: Math.PI, wait: 0 }, extra || {});
+  if (G.hard && !extra.hp) e.hp = e.max = Math.ceil(T.hp * (T.size < 60 ? 1.7 : 1.4)); // fighters take a lot more now
   G.enemies.push(e); G.seen = (G.seen || 0) + 1; return e;
 }
 function spawnWave(w) {
-  const [, kind, type, n, o] = w, g = ++groupId;
+  const [, kind, type, n0, o] = w, g = ++groupId, n = G.hard && ['v', 'rise', 'pass', 'sweep', 'rush', 'loop', 'hunt', 'cross', 'torp'].includes(kind) ? n0 + 1 : n0;
   G.groups[g] = { left: n, n, red: !!o.red, killed: 0, bombers: ['bombers', 'block', 'stream'].includes(kind) };
   if (kind === 'v') for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2; enemy(type, W * o.x + k * 30, -40 - Math.abs(k) * 26, 'dive', { g, ph: i }); }
   if (kind === 'rush') for (let i = 0; i < n; i++) enemy(type, W * o.x + (i - 1) * 4, -40 - i * 44, 'rush', { g, ph: i });
@@ -479,7 +481,7 @@ function update(dt) {
   if (G.msg) { G.msg.t += dt; if (G.msg.t > 3.2) G.msg = null; }
   const playing = G.mode === 'play';
   // the scroll stops while we deal with something on the ground (a fort, an airfield), then picks up again
-  if (playing && !G.hold) for (const o of G.gnd) if (o.hold && !o.held && gLive(o) && o.y >= o.hold.y) { o.held = true; G.hold = { o, T: o.hold.T }; }
+  if (playing && !G.hold) for (const o of G.gnd) if (o.hold && !o.held && gLive(o) && o.y >= o.hold.y) { o.held = true; G.hold = { o, T: o.hold.T }; if (o.hold.ev) EVENTS[o.hold.ev](o.hold.evo || {}); }
   if (G.hold) { G.hold.T -= dt; const h = G.hold, open = h.o.hold.grp ? G.gnd.some(x => x.grp === h.o.hold.grp && (x.tgt || x.final) && gLive(x)) : gLive(h.o); if (h.T <= 0 || !open || !playing) G.hold = null; }
   G.sk += ((G.hold ? 0 : 1) - G.sk) * Math.min(1, dt * 1.1);
   SCROLL = M ? M.scroll * G.sk : 40;
@@ -487,7 +489,13 @@ function update(dt) {
   for (const c of G.clouds) { c.y += SCROLL * c.sp * dt; if (c.y > H + 80) Object.assign(c, newCloud(-c.h - rnd(0, 200) - (TERR.urban(W / 2, routeD(0), ROUTE.world) > .5 ? rnd(300, 700) : 0), false)); }
   for (const c of G.hiClouds) { c.y += SCROLL * c.sp * dt; if (c.y > H + 120) Object.assign(c, newCloud(-c.h - rnd(100, 500), true)); }
   if (playing) {
-    while (G.wave < M.waves.length && G.t >= M.waves[G.wave][0]) spawnWave(M.waves[G.wave++]);
+    while (G.wave < M.waves.length && G.t >= M.waves[G.wave][0]) {
+      const w = M.waves[G.wave++]; spawnWave(w);
+      // after Britain the sky is never empty: each wave brings a second group in behind it, from another side
+      if (G.hard && !G.finalSpawned) { const ft = M.fighter || 'bf109', alt = [['rise', 3, {}], ['pass', 3, { side: 1 }], ['hunt', 2, { stay: 12 }], ['cross', 3, { from: -1, y: 140 }], ['pass', 3, { side: -1 }], ['hunt', 2, { stay: 12 }], ['cross', 3, { from: 1, y: 180 }]][G.wave % 7]; G.extra.push([G.t + 3.6, alt[0], ft, alt[1], alt[2]]); }
+    }
+    for (const x of G.extra) if (!x.done && G.t >= x[0] && !G.finalSpawned) { x.done = true; spawnWave(x); }
+    while (M.events && G.ev < M.events.length && G.t >= M.events[G.ev][0]) { const [, name, o] = M.events[G.ev++]; EVENTS[name](o || {}); }
     if (!G.finalSpawned && G.t >= M.final[0]) { G.finalSpawned = true; spawnFinal(M.final); }
     if (G.convoyT && G.t >= G.convoyT) { G.convoyT = 0; spawnConvoy(); }
     updatePlayer(dt);
@@ -753,7 +761,7 @@ function updateEnemies(dt, playing) {
       e.fireT -= dt;
       if (e.fireT <= 0) {
         e.fireT = rnd(T.fire[0], T.fire[1]) / (G.diff || 1);
-        if (e.type === 'bf109') fireAt(e, 210, 0, 1);
+        if (e.type === 'bf109') { if (G.hard) { e.burst = 2; e.bT = 0; e.lead = true; } else fireAt(e, 210, 0, 1); }
         else if (e.type === 'fw190') { e.burst = 3; e.bT = 0; e.lead = true; }
         else if (e.type === 'ar196') fireAt(e, 190, .12, 2);
         else if (e.type === 'bf110') fireAt(e, 200, .16, 3);
@@ -842,7 +850,7 @@ function impact(b) {
 function updateTorps(dt) {
   for (const t of G.torps) {
     t.t += dt; t.x += t.vx * dt;
-    for (const s of G.ships) if (!s.sunk && Math.abs(t.x - s.x) < 5 && Math.abs(t.y - s.y) < s.L * .5) {
+    for (const s of G.ships) if (!s.sunk && Math.abs(t.x - s.x) < s.B / 2 + 1 && Math.abs(t.y - s.y) < s.L * .5) {
       t.dead = true; hitShip(s);
       explode(t.x, t.y, .9, true); Snd.boom(2); G.fx.push({ k: 'splash', x: t.x, y: t.y, vx: 0, vy: 0, t: 0, life: 1.4, r: 16, ground: true }); break;
     }
@@ -860,8 +868,8 @@ function drawTorps(k) {
 /* ---------- the convoy ---------- */
 function spawnConvoy() {
   const v = SCROLL - 1.5; // they sail the way we fly, a little slower
-  G.ships = (M.camp === 'nor' ? [[148, 150, 'collier'], [212, 120, 'collier'], [148, 260, 'collier'], [212, 230, 'collier'], [180, 340, 'destroyer']] : [[110, 140, 'collier'], [235, 110, 'collier'], [110, 250, 'collier'], [235, 220, 'collier'], [172, 330, 'destroyer']])
-    .map(([x, y, kind]) => ({ x, y, kind, v, L: kind === 'destroyer' ? 44 : 36, hp: kind === 'destroyer' ? 5 : 4, max: kind === 'destroyer' ? 5 : 4, t: rnd(0, 5), sunk: false, sink: 0, flash: 0 }));
+  G.ships = (M.camp === 'nor' ? [[146, 125, 'collier'], [214, 100, 'collier'], [146, 250, 'collier'], [214, 225, 'collier'], [180, 370, 'destroyer']] : [[110, 120, 'collier'], [235, 95, 'collier'], [110, 245, 'collier'], [235, 220, 'collier'], [172, 365, 'destroyer']])
+    .map(([x, y, kind]) => ({ x, y, kind, v, L: kind === 'destroyer' ? 92 : 80, B: kind === 'destroyer' ? 12 : 16, hp: kind === 'destroyer' ? 5 : 4, max: kind === 'destroyer' ? 5 : 4, t: rnd(0, 5), sunk: false, sink: 0, flash: 0 }));
 }
 function hitShip(s) {
   s.hp--; s.flash = 1;
@@ -875,18 +883,22 @@ function updateShips(dt) {
     else if (s.hp < s.max && Math.random() < dt * (s.max - s.hp) * 5) G.fx.push({ k: 'plume', x: s.x + rnd(-3, 3), y: s.y + rnd(-6, 6), vx: rnd(8, 14), vy: rnd(-6, -2), t: 0, life: 2.6, r: rnd(3, 5), drag: .1, ground: true });
   }
 }
-function drawShip(s, k) {
-  const a = s.sunk ? Math.max(0, 1 - s.sink / 3) : 1, L = s.L, B = s.kind === 'destroyer' ? 5 : 7;
-  cx.save(); cx.translate(s.x * k, s.y * k); cx.scale(k, k);
-  if (s.sunk) { cx.fillStyle = 'rgba(14,16,14,' + Math.min(.5, s.sink * .2) + ')'; ell(cx, 0, 0, L * .6 + Math.min(s.sink, 4) * 3, B * 1.3 + Math.min(s.sink, 4) * 1.5); cx.fill(); } // the oil
+function drawShip(s, k) { // our own ships: colliers and their destroyer, bow up the screen
+  const a = s.sunk ? Math.max(0, 1 - s.sink / 4) : 1, L = s.L, B = s.B;
+  cx.save(); cx.translate(s.x * k, s.y * k); cx.rotate(-Math.PI / 2); cx.scale(k, k);
+  if (s.sunk) { cx.fillStyle = 'rgba(18,20,18,' + Math.min(.3, s.sink * .12) + ')'; ell(cx, 0, 0, L * .5 + Math.min(s.sink, 5) * 2, B * .9 + Math.min(s.sink, 5) * 1.5); cx.fill(); } // the oil
   cx.globalAlpha = a;
-  if (!s.sunk) { const wk = cx.createLinearGradient(0, L * .5, 0, L * 2); wk.addColorStop(0, 'rgba(236,244,246,.4)'); wk.addColorStop(1, 'rgba(236,244,246,0)'); cx.fillStyle = wk; poly(cx, [-B * .4, L * .45, -B * 1.4, L * 2, -B * .9, L * 2, -B * .1, L * .5, B * .1, L * .5, B * .9, L * 2, B * 1.4, L * 2, B * .4, L * .45]); cx.fill(); cx.fillStyle = 'rgba(240,248,250,.6)'; ell(cx, 0, -L * .5, B * .4, 1.2); cx.fill(); }
-  const hull = [0, -L * .55, B / 2, -L * .25, B / 2, L * .5, -B / 2, L * .5, -B / 2, -L * .25];
-  cx.fillStyle = 'rgba(0,8,16,.35)'; cx.save(); cx.translate(1.2, 1.6); poly(cx, hull); cx.fill(); cx.restore();
-  cx.fillStyle = s.kind === 'destroyer' ? '#69727a' : '#3c3632'; poly(cx, hull); cx.fill();
-  if (s.kind === 'destroyer') { cx.fillStyle = '#8a949a'; cx.fillRect(-B * .3, -L * .12, B * .6, L * .26); cx.fillStyle = '#545c62'; for (const t of [-.36, .34]) { ell(cx, 0, L * t, B * .3, B * .3); cx.fill(); } cx.fillStyle = '#3a3e40'; cx.fillRect(-B * .18, L * .02, B * .36, L * .07); }
-  else { cx.fillStyle = '#5a4c3e'; for (const t of [-.3, -.08, .26]) cx.fillRect(-B * .32, L * t, B * .64, L * .14); cx.fillStyle = '#d8d0c0'; cx.fillRect(-B * .3, L * .1, B * .6, L * .12); cx.fillStyle = '#2a2a2a'; ell(cx, 0, L * .17, B * .16, B * .16); cx.fill(); }
-  if (s.flash > 0) { cx.globalCompositeOperation = 'lighter'; cx.fillStyle = 'rgba(255,200,120,' + s.flash * .6 + ')'; poly(cx, hull); cx.fill(); }
+  if (!s.sunk) { // the wake streaming back down the screen, the bow wave
+    const len = L * 1.3, w = B * 1.3, wk = cx.createLinearGradient(-L * .5, 0, -L * .5 - len, 0); wk.addColorStop(0, 'rgba(236,244,246,.42)'); wk.addColorStop(1, 'rgba(236,244,246,0)'); cx.fillStyle = wk;
+    poly(cx, [-L * .45, -B * .42, -L * .5 - len, -w, -L * .5 - len, -w * .6, -L * .5, -B * .08, -L * .5, B * .08, -L * .5 - len, w * .6, -L * .5 - len, w, -L * .45, B * .42]); cx.fill();
+    cx.strokeStyle = 'rgba(240,248,250,.6)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(L * .2, -B * .55); cx.quadraticCurveTo(L * .44, -B * .3, L * .5 + 1, 0); cx.quadraticCurveTo(L * .44, B * .3, L * .2, B * .55); cx.stroke();
+  }
+  cx.fillStyle = 'rgba(0,8,16,.3)'; cx.save(); cx.translate(-2.6, 2); hullPath(cx, L, B, .2, B * .42); cx.fill(); cx.restore();
+  cx.restore();
+  const sp = gaSprite('own_' + s.kind, L / 2 + 2, B / 2 + 2, k, s.kind === 'destroyer' ? c => paintDestroyer(c, L, B) : c => paintFreighter(c, L, B, { hull: '#4c5154', deck: '#6f6658', steel: '#7d7d76', house: '#c9c6bc', funnel: '#2c2a28', band: '#c8c2b0', hatch: '#5e5c4a' }));
+  cx.save(); cx.translate(s.x * k, s.y * k); cx.rotate(-Math.PI / 2); cx.globalAlpha = a;
+  cx.drawImage(sp.cv, -sp.hw * k, -sp.hh * k, 2 * sp.hw * k, 2 * sp.hh * k);
+  if (s.flash > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = s.flash * .5; cx.drawImage(sp.cv, -sp.hw * k, -sp.hh * k, 2 * sp.hw * k, 2 * sp.hh * k); }
   cx.restore();
 }
 /* ---------- the night: searchlights sweeping, flares, everything else dark ---------- */
@@ -955,11 +967,11 @@ function damage(e, d, ammo) {
     if (gr.left === 0 && gr.killed === gr.n && !gr.escaped) { // a whole formation shot down
       if (gr.red || e.g === 1) G.items.push({ k: 'pow', x: e.x, y: e.y, vx: 0, vy: 20, t: 0 });
       else if (gr.bombers && P.wing.length < 2) G.items.push({ k: 'wing', x: e.x, y: e.y, vx: 0, vy: 20, t: 0 });
-      else if (P.hp < P.max && RNG() < .35) G.items.push({ k: 'repair', x: e.x, y: e.y, vx: 0, vy: 20, t: 0 });
+      else if (P.hp < P.max && RNG() < (G.hard ? .18 : .35)) G.items.push({ k: 'repair', x: e.x, y: e.y, vx: 0, vy: 20, t: 0 });
       else for (let i = 0; i < 5; i++) G.items.push({ k: 'coin', x: e.x + rnd(-14, 14), y: e.y + rnd(-14, 14), vx: rnd(-60, 60), vy: rnd(-70, 0), t: 0 });
     }
   }
-  if (e.type === 'he111' && RNG() < .25 && P.hp < P.max) G.items.push({ k: 'repair', x: e.x, y: e.y, vx: 0, vy: 20, t: 0 });
+  if (e.type === 'he111' && RNG() < (G.hard ? .1 : .25) && P.hp < P.max) G.items.push({ k: 'repair', x: e.x, y: e.y, vx: 0, vy: 20, t: 0 });
   if (e.type === 'bf110') { const r = RNG(); if (r < .3) G.items.push({ k: 'strike', x: e.x, y: e.y, vx: 0, vy: 20, t: 0 }); else if (r < .55) G.items.push({ k: 'roll', x: e.x, y: e.y, vx: 0, vy: 20, t: 0 }); }
 }
 function explode(x, y, k, quiet) {
@@ -1194,6 +1206,7 @@ function render() {
   drawGround(k);
   for (const s of G.ships) drawShip(s, k);
   drawTorps(k);
+  for (const f of G.fx) if (f.k === 'smog') { const q = f.t / f.life, a = Math.min(1, q * 5) * (1 - q), r = f.r * (1 + q * 2.2); const g = cx.createRadialGradient(f.x * k, f.y * k, 0, f.x * k, f.y * k, r * k); g.addColorStop(0, 'rgba(214,214,206,' + a * .72 + ')'); g.addColorStop(.6, 'rgba(200,200,192,' + a * .45 + ')'); g.addColorStop(1, 'rgba(200,200,192,0)'); cx.fillStyle = g; ell(cx, f.x * k, f.y * k, r * k, r * k); cx.fill(); }
   const night = M && M.night && G.mode !== 'title';
   if (night) cx.globalAlpha = .35;
   for (const c of G.clouds) cloud(c, true);
