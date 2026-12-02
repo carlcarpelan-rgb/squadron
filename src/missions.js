@@ -138,5 +138,119 @@ const MISSIONS = {
     final: [101, 'holdgroup', 'he111', 4, { flares: true }, 'THE PATHFINDERS', 'They are dropping flares on the docks']
   }
 };
-const MISSION_ORDER = ['bob1', 'bob2', 'bob3', 'bob4', 'bob5'];
+/* ===================== Norway =====================
+   The Norwegian ground: open sea with skerries up to the coast (D 1.4), then a fjord winding inland between
+   mountains; an airfield on the flats beside it (Værnes, D about 2.5). The Arctic is a sea of its own. */
+const NAF = { X: TERR.NAF_X, D: TERR.NAF_D };
+const TIRPITZ_D = 3550;
+Object.assign(MISSIONS, {
+  nor1: {
+    camp: 'nor', name: 'The Leads', date: 'April 1941', where: 'The Norwegian coast', tags: ['APRIL 1941', 'THE LEADS', 'SHIPPING STRIKE'],
+    brief: ['German shipping runs north inside the skerries, in the Leads, where the islands hide it from the open sea. A convoy of freighters is moving up the coast today.',
+      'Sink the freighters. Flak ships sail with them, and there are guns on the islands. Six ships sunk, and that cargo never reaches Narvik.'],
+    start: { text: 'TALLY HO!', sub: 'April 1941 · the Norwegian Leads' },
+    route: { d0: -4300, dir: 1, world: 'norway' }, scroll: 38, obj: 'strike', need: 6, what: 'SHIPS SUNK', short: 'Too many ships got away',
+    win: ['Convoy scattered', 'The freighters are burning in the Leads. That cargo will not reach Narvik.'],
+    ground: [
+      [6, 'flak', 'isle', { x: 60 }], [10, 'freighter', 'sea', { x: 120, tgt: true, v: 8 }], [14, 'flak', 'isle', { x: 290 }],
+      [18, 'freighter', 'sea', { x: 230, tgt: true, v: 8 }], [22, 'flakship', 'sea', { x: 150, v: 8 }], [27, 'heavy', 'isle', { x: 80 }],
+      [31, 'freighter', 'sea', { x: 260, tgt: true, v: 8 }], [35, 'flak', 'isle', { x: 180 }], [40, 'freighter', 'sea', { x: 100, tgt: true, v: 6 }],
+      [44, 'flakship', 'sea', { x: 240, v: 8 }], [48, 'coastal', 'isle', { x: 300 }], [55, 'freighter', 'sea', { x: 170, tgt: true, v: 8 }],
+      [60, 'heavy', 'isle', { x: 60 }], [62, 'flak', 'isle', { x: 300 }], [68, 'freighter', 'sea', { x: 250, tgt: true, v: 8 }],
+      [72, 'flakship', 'sea', { x: 110, v: 8 }], [78, 'freighter', 'sea', { x: 140, tgt: true, v: 8 }], [82, 'coastal', 'isle', { x: 40 }],
+      [86, 'freighter', 'sea', { x: 280, tgt: true, v: 8 }],
+      [96, 'flakship', 'sea', { x: 100, final: true, grp: 'fin', hold: { y: 230, T: 999, grp: 'fin' } }], [96, 'flakship', 'sea', { x: 260, final: true, grp: 'fin' }], [99, 'freighter', 'sea', { x: 180, tgt: true, final: true, grp: 'fin' }]
+    ],
+    waves: [
+      [4, 'v', 'bf109', 4, { x: .5 }], [9, 'floats', 'ar196', 2, { from: 1, y: 140 }], [15, 'four', 'bf109', 4, { x: .4 }],
+      [21, 'heavy', 'bf110', 2, {}], [27, 'floats', 'ar196', 3, { from: -1, y: 120, red: true }], [33, 'rise', 'bf109', 3, {}],
+      [40, 'pass', 'bf109', 4, { side: 1 }], [46, 'heavy', 'bf110', 2, { red: true }], [52, 'floats', 'ar196', 2, { from: 1, y: 100 }],
+      [58, 'four', 'bf109', 4, { x: .6, red: true }], [65, 'sweep', 'bf109', 5, { from: -1 }], [72, 'heavy', 'bf110', 3, {}],
+      [79, 'rise', 'bf109', 4, {}], [86, 'floats', 'ar196', 3, { from: -1, y: 150 }], [92, 'four', 'bf109', 4, { x: .5 }]
+    ],
+    final: [98, 'ground', null, 0, {}, 'THE ESCORT', 'Two flak ships guard the last freighter']
+  },
+  nor2: {
+    camp: 'nor', name: 'Måløy', date: '27 December 1941', where: 'Up the fjord to Vågsøy', tags: ['27 DECEMBER 1941', 'VÅGSØY', 'OPERATION ARCHERY'],
+    brief: ['Commandos are going ashore at Måløy, and the guns along the fjord can sink their landing craft. Fly up the fjord ahead of the raid and silence them.',
+      'The coastal batteries are slow, but a single shell from one does terrible damage. At the head of the fjord is the fort on Måløy island.'],
+    start: { text: 'INTO THE FJORD', sub: '27 December 1941 · Vågsøy' },
+    route: { d0: 1900, dir: 1, world: 'norway' }, scroll: 36,
+    win: ['The guns are silent', 'The Måløy battery is out of action and the commandos are re-embarking. The fjord was ours today.'],
+    ground: [
+      [5, 'flak', 'L'], [8, 'coastal', 'R'], [12, 'flak', 'R'], [15, 'heavy', 'L'], [19, 'coastal', 'L'], [23, 'flak', 'L'], [24, 'flak', 'R'],
+      [28, 'freighter', 'C', { off: -8 }], [31, 'coastal', 'R'], [35, 'heavy', 'R'], [38, 'flak', 'L'], [42, 'coastal', 'L'], [44, 'flak', 'R'],
+      [49, 'heavy', 'L'], [52, 'freighter', 'C', { off: 10 }], [55, 'coastal', 'R'], [58, 'flak', 'L'], [62, 'coastal', 'L'], [63, 'flak', 'R'],
+      [67, 'heavy', 'R'], [71, 'flakship', 'C'], [75, 'coastal', 'R'], [76, 'coastal', 'L'], [80, 'flak', 'L'], [83, 'heavy', 'L'], [86, 'flak', 'R'],
+      [90, 'coastal', 'R'], [92, 'flak', 'L'],
+      [101, 'fort', 'R', { off: 22, final: true, hold: { y: 250, T: 999 } }]
+    ],
+    waves: [
+      [4, 'v', 'bf109', 4, { x: .5 }], [10, 'four', 'bf109', 4, { x: .6 }], [17, 'heavy', 'bf110', 2, { rockets: true }],
+      [24, 'pass', 'bf109', 4, { side: -1 }], [31, 'rise', 'bf109', 3, { red: true }], [38, 'heavy', 'bf110', 2, { rockets: true }],
+      [46, 'four', 'bf109', 4, { x: .4 }], [53, 'sweep', 'bf109', 5, { from: 1, red: true }], [60, 'heavy', 'bf110', 3, { rockets: true }],
+      [68, 'pass', 'bf109', 4, { side: 1 }], [75, 'rise', 'bf109', 4, {}], [82, 'heavy', 'bf110', 2, { rockets: true, red: true }],
+      [90, 'four', 'bf109', 4, { x: .5 }], [112, 'pass', 'bf109', 4, { side: -1 }], [126, 'heavy', 'bf110', 2, { rockets: true }]
+    ],
+    final: [101, 'ground', null, 0, {}, 'THE FORT', 'Three coastal guns on Måløy island']
+  },
+  nor3: {
+    camp: 'nor', name: 'The Golden Comb', date: '13 September 1942', where: 'The Barents Sea', tags: ['13 SEPTEMBER 1942', 'CONVOY PQ 18', 'BARENTS SEA'],
+    brief: ['Convoy PQ 18 is carrying tanks and aircraft to Russia, round the North Cape. The Luftwaffe has torpedo bombers in the north of Norway, and they come in low over the water, in a long line abreast.',
+      'Stay with the ships and stop the torpedo bombers before they drop. A torpedo already running can still be stopped.'],
+    start: { text: 'CONVOY ESCORT', sub: '13 September 1942 · the Barents Sea' },
+    route: { d0: 0, dir: 1, world: 'arctic' }, scroll: 30, obj: 'convoy',
+    win: ['Convoy through', 'PQ 18 sails on towards Archangel. The comb was broken short of the ships.'],
+    waves: [
+      [8, 'torp', 'he111', 2, { from: -1, y: 160 }], [14, 'divebomb', 'ju88', 3, {}], [20, 'torp', 'he111', 3, { from: 1, y: 220 }],
+      [27, 'torp', 'he111', 4, { from: -1, y: 240, red: true }], [34, 'divebomb', 'ju88', 4, {}], [41, 'torp', 'he111', 2, { from: -1, y: 140 }], [42, 'torp', 'he111', 2, { from: 1, y: 300 }],
+      [50, 'block', 'ju88', 3, { bomb: true }], [57, 'torp', 'he111', 4, { from: 1, y: 200 }], [64, 'divebomb', 'ju88', 4, { red: true }],
+      [71, 'torp', 'he111', 3, { from: -1, y: 180 }], [72, 'torp', 'he111', 3, { from: 1, y: 260 }], [81, 'block', 'ju88', 4, { bomb: true }], [88, 'divebomb', 'ju88', 3, {}]
+    ],
+    final: [97, 'comb', 'he111', 10, {}, 'THE GOLDEN COMB', 'Torpedo bombers, line abreast, from both sides']
+  },
+  nor4: {
+    camp: 'nor', name: 'Værnes', date: 'May 1943', where: 'The airfield up the fjord', tags: ['MAY 1943', 'VÆRNES', 'AIRFIELD STRIKE'],
+    brief: ['The bombers that hunt the Arctic convoys fly from Værnes, up the fjord. The squadron is going in low to catch them on the ground.',
+      'Destroy eight aircraft at the field. The Focke-Wulfs of the defence are already up, and the field is ringed with flak.'],
+    start: { text: 'GOING IN LOW', sub: 'May 1943 · Værnes' },
+    route: { d0: 0, dir: 1, world: 'norway' }, scroll: 38, obj: 'strike', need: 8, what: 'AIRCRAFT DESTROYED', short: 'Too many aircraft left intact',
+    win: ['Field wrecked', 'Værnes is a field of burning wrecks. Those bombers will not reach the convoys.'],
+    ground: [
+      [8, 'flak', 'isle', { x: 70 }], [13, 'flak', 'isle', { x: 280 }],
+      ['abs', 'heavy', NAF.X - 74, NAF.D - 10, { grp: 'field', hold: { y: 330, T: 40, grp: 'field' } }],
+      ['abs', 'heavy', NAF.X + 70, NAF.D + 70, {}], ['abs', 'flak', NAF.X - 60, NAF.D + 150, {}], ['abs', 'flak', NAF.X + 60, NAF.D - 150, {}],
+      ['abs', 'flak', NAF.X + 64, NAF.D - 20, {}], ['abs', 'flak', NAF.X - 64, NAF.D - 140, {}],
+      ...[[-30, -150, 'ju88'], [-30, -100, 'bf109'], [-30, -60, 'fw190'], [-30, 52, 'fw190'], [-30, 120, 'ju88'],
+        [30, -130, 'ju88'], [30, -78, 'bf109'], [30, -38, 'fw190'], [30, 58, 'bf109'], [30, 100, 'fw190'], [30, 150, 'bf109']]
+        .map(([dx, dd, type]) => ['abs', 'parked', NAF.X + dx * 1.15, NAF.D + dd, { type, size: type === 'ju88' ? 62 : 40, hd: dx < 0 ? 0 : Math.PI, tgt: true, grp: 'field' }]),
+      [62, 'flak', 'L'], [66, 'heavy', 'R'], [71, 'flak', 'R'], [76, 'coastal', 'L'], [82, 'flak', 'L'], [86, 'heavy', 'R']
+    ],
+    waves: [
+      [4, 'v', 'bf109', 4, { x: .5 }], [10, 'four', 'fw190', 4, { x: .5 }], [17, 'hunt', 'fw190', 2, {}], [24, 'rise', 'fw190', 3, {}],
+      [31, 'hunt', 'fw190', 2, {}], [38, 'pass', 'bf109', 4, { side: 1 }], [45, 'heavy', 'bf110', 2, { rockets: true }],
+      [52, 'four', 'fw190', 4, { x: .4, red: true }], [59, 'hunt', 'fw190', 3, {}], [67, 'rise', 'fw190', 4, {}],
+      [75, 'heavy', 'bf110', 2, { rockets: true }], [83, 'four', 'fw190', 4, { x: .6 }]
+    ],
+    final: [93, 'aces', 'fw190', 4, {}, 'THE JAGDSTAFFEL', 'Four Focke-Wulfs, and they will not go home']
+  },
+  nor5: {
+    camp: 'nor', name: 'Tirpitz', date: '3 April 1944', where: 'Kåfjord', tags: ['3 APRIL 1944', 'KÅFJORD', 'OPERATION TUNGSTEN'],
+    brief: ['Tirpitz is lying in Kåfjord behind her nets, and while she lies there every Arctic convoy is in danger. The Barracudas from the carriers will go in at dawn.',
+      'They need her flak silenced first. Go in ahead of them and take out her guns, and keep the fighters off. Her main turrets will fire on aircraft too.'],
+    start: { text: 'GO IN!', sub: '3 April 1944 · Kåfjord' },
+    route: { d0: 0, dir: 1, world: 'norway' }, scroll: 0, orbit: { X: TERR.fjordX(TIRPITZ_D), D: TIRPITZ_D }, setup: 'tirpitz', finale: 'bombers',
+    win: ['Tirpitz hit', 'Fourteen hits on the battleship. She will not sail against the convoys for months.'],
+    waves: [
+      [8, 'four', 'bf109', 4, { x: .5 }], [17, 'hunt', 'fw190', 2, {}], [27, 'pass', 'bf109', 4, { side: 1 }], [36, 'hunt', 'fw190', 3, {}],
+      [47, 'four', 'fw190', 4, { x: .4 }], [57, 'rise', 'bf109', 4, { red: true }], [67, 'hunt', 'fw190', 3, {}], [78, 'four', 'fw190', 4, { x: .6 }],
+      [89, 'hunt', 'fw190', 3, {}], [100, 'pass', 'fw190', 4, { side: -1, red: true }], [112, 'hunt', 'fw190', 3, {}], [124, 'four', 'fw190', 4, { x: .5 }],
+      [136, 'hunt', 'fw190', 3, {}], [148, 'rise', 'fw190', 4, {}], [160, 'hunt', 'fw190', 4, {}], [175, 'four', 'fw190', 4, { x: .5 }], [190, 'hunt', 'fw190', 4, {}]
+    ],
+    final: [2, 'ground', null, 0, {}, 'TIRPITZ', 'Silence her guns']
+  }
+});
+for (const id of ['bob1', 'bob2', 'bob3', 'bob4', 'bob5']) MISSIONS[id].camp = 'bob';
+const CAMPAIGN_MISSIONS = { bob: ['bob1', 'bob2', 'bob3', 'bob4', 'bob5'], nor: ['nor1', 'nor2', 'nor3', 'nor4', 'nor5'] };
+const MISSION_ORDER = [].concat(...Object.values(CAMPAIGN_MISSIONS));
 const MENU_ROUTE = { d0: 0, dir: 1 };

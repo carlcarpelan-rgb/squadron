@@ -62,6 +62,9 @@ h2.sec { font: 600 13px 'Barlow Semi Condensed'; letter-spacing: .2em; text-tran
 .camp.locked { background: linear-gradient(100deg, color-mix(in srgb, var(--tint) 28%, transparent), rgba(255,255,255,.02)); }
 .camp.locked .camp-name { color: var(--ink2); font-size: 20px; }
 .camp.locked .lk { color: var(--ink3); }
+.camp-lock { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); margin-top: 6px; }
+.pc-pick { margin-top: 10px; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--brass); }
+.pilotc:not(.locked):not(.sel) { cursor: pointer; }
 .missions { list-style: none; margin: 0; padding: 6px 8px 8px; }
 .mission { display: flex; align-items: center; gap: 12px; padding: 12px 10px; border-radius: 9px; }
 .mission + .mission { border-top: 1px solid var(--line); border-radius: 0; }
@@ -206,7 +209,7 @@ body.touch #btnStrike { display: flex; }
 <div id="base" hidden>
   <div class="col">
     <header class="topbar">
-      <div class="place"><div class="kick">Biggin Hill · Kent</div><b>No. 92 Squadron</b></div>
+      <div class="place"><div class="kick" id="baseWhere">Biggin Hill · Kent</div><b id="baseSqn">No. 92 Squadron</b></div>
       <div class="fund"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e7b844"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#a8792a" stroke-width="1.4"/><circle cx="12" cy="12" r="9" fill="none" stroke="#8a6220" stroke-width="1"/></svg><span id="fund">0</span></div>
     </header>
     <section id="tab-campaign" class="scroll"></section>
@@ -271,6 +274,7 @@ body.touch #btnStrike { display: flex; }
 /*TERRAIN*/
 /*MISSIONS*/
 /*GAME*/
+/*GROUND*/
 /*UI*/
 </script>
 </body>

@@ -176,6 +176,138 @@ const TERR = (() => {
     out[0] = r; out[1] = g; out[2] = b;
   }
 
+
+  /* ===================== the other lands ===================== */
+  // a shared hill-shade: light from the top left, so slopes facing it are bright and slopes away are dark
+  function shadeHill(e, X, D, f, gain) { const dx = f(X + 1.5, D) - f(X - 1.5, D), dd = f(X, D + 1.5) - f(X, D - 1.5); return clamp01(1 + (-dx + dd) * (gain || 6)); }
+  const clamp01 = v => v < 0 ? 0 : v > 1.6 ? 1.6 : v;
+  const mix3 = (o, c, k) => { o[0] += (c[0] - o[0]) * k; o[1] += (c[1] - o[1]) * k; o[2] += (c[2] - o[2]) * k; };
+
+  /* ---------- Norway: the open sea and skerries, then a fjord winding between mountains, snow on the tops ---------- */
+  const N_COAST = 1.4 * H;
+  const fjordX = D => 180 + 95 * Math.sin(D * .0021 + .6) + 32 * Math.sin(D * .0063 + 2);
+  const fjordW = D => 78 + 34 * Math.sin(D * .0037 + 1) + Math.max(0, N_COAST + 420 - D) * .7;
+  const nCoast = X => N_COAST + 70 * (fbm(X * .012, 7, 3) - .5) + 18 * (vnoise(X * .06, 3) - .5); // a ragged coastline, not a ruler
+  const nIsle = (X, D) => fbm(X * .02, D * .02, 3) + (vnoise(X * .09, D * .09) - .5) * .08;
+  const NAF_X = 258, NAF_D = N_COAST + 720, NAF_ANG = .62; // the airfield: its centre, and the angle of the cross runway
+  const nAfMask = (X, D) => 1 - sstep(140, 230, Math.hypot((X - NAF_X) * 1.45, (D - NAF_D) * .62) + (fbm(X * .03, D * .03, 2) - .5) * 60);
+  function nHeight(X, D) { // 0 at the water's edge, rising into ridged mountains; low and rocky out at the coast
+    if (D < nCoast(X)) return Math.max(0, nIsle(X, D) - .64) * 1.1;  // skerries: low humps of rock with a little green
+    return nHeight0(X, D) * (1 - .92 * nAfMask(X, D));
+  }
+  function nRunway(X, D) { // distance outside the nearest runway (negative inside), and which way it runs
+    const dx = X - NAF_X, dd = D - NAF_D;
+    const a = Math.max(Math.abs(dx) - 9, Math.abs(dd) - 170);                                   // the main runway, along the coast
+    const c = Math.cos(NAF_ANG), s2 = Math.sin(NAF_ANG), u = dx * c + dd * s2, v = -dx * s2 + dd * c;
+    const b = Math.max(Math.abs(v) - 8, Math.abs(u) - 120);                                   // the cross runway
+    return Math.min(a, b);
+  }
+  function nAirfield(X, D, out) { // mown grass, concrete runways with their joints, a perimeter track
+    const m = nAfMask(X, D); if (m < .98) return false;
+    const st = Math.floor((X - NAF_X + 400) / 18) % 2, t = vnoise(X * .3, D * .3);
+    out[0] = 92 + st * 8 + t * 10; out[1] = 112 + st * 8 + t * 10; out[2] = 66 + st * 4 + t * 6;
+    const rw = nRunway(X, D);
+    if (rw < 0) { const j = (fract((D - NAF_D) / 14) < .06 || fract((X - NAF_X) / 9) < .05) ? -14 : 0, sc = vnoise(X * .8, D * .8) * 10; out[0] = 150 + sc + j; out[1] = 148 + sc + j; out[2] = 140 + sc + j; if (rw > -1.2) { out[0] -= 30; out[1] -= 30; out[2] -= 30; } }
+    else if (rw < 2.5) { out[0] *= .8; out[1] *= .8; out[2] *= .8; }
+    return true;
+  }
+  function nHeight0(X, D) {
+    const inland = sstep(N_COAST - 80, N_COAST + 520, D), away = Math.max(0, Math.abs(X - fjordX(D)) - fjordW(D) / 2);
+    const ridge = 1 - Math.abs(2 * fbm(X * .009 + 3, D * .009, 4) - 1), crag = fbm(X * .03, D * .03, 3);
+    return (away / 230 * (.45 + .75 * ridge) + crag * .16 * Math.min(1, away / 25)) * (.22 + .78 * inland);
+  }
+  const nWater = (X, D) => D < nCoast(X) ? nIsle(X, D) < .66 : Math.abs(X - fjordX(D)) < fjordW(D) / 2 + 30 * (fbm(X * .02, D * .02, 3) - .5) + 8 * (vnoise(X * .1, D * .1) - .5);
+  function norway(X, D, out) {
+    if (!(D < nCoast(X)) && nAirfield(X, D, out)) return;
+    if (nWater(X, D)) { // dark, cold water; lighter in the shallows, a sheen down the middle
+      const sea = D < nCoast(X), nearShore = sea ? Math.max(0, (nIsle(X, D) - .56) * 9) : 1 - Math.min(1, Math.abs(Math.abs(X - fjordX(D)) - fjordW(D) / 2) / 26), rip = vnoise(X * .7, D * 2.2), sh = fbm(X * .01, D * .03, 2);
+      out[0] = 26 + 14 * sh + nearShore * 18 + (rip - .5) * 8; out[1] = 48 + 16 * sh + nearShore * 22 + (rip - .5) * 8; out[2] = 60 + 16 * sh + nearShore * 18 + (rip - .5) * 6;
+      if (!sea && nearShore > .85) { out[0] += 30; out[1] += 30; out[2] += 26; } // the rim of ice and foam along the shore
+      return;
+    }
+    const e = nHeight(X, D), lit = .35 + .65 * shadeHill(e, X, D, nHeight, 30);
+    let c;
+    const v = (fbm(X * .05, D * .05, 2) - .5) * .12, ev = e + v;
+    if (e < .04) c = [118, 112, 100];                                          // rock and shingle at the waterline
+    else if (ev < .36) { const t = vnoise(X * 1.1, D * 1.1); c = [40 + t * 22, 56 + t * 24, 42 + t * 12]; } // spruce forest
+    else if (ev < .55) { const t = vnoise(X * .6, D * .6); c = [100 + t * 22, 94 + t * 16, 74 + t * 10]; }   // the bare fell, birch and heather
+    else if (ev < .78) { const t = vnoise(X * 2, D * 2); c = [116 + t * 26, 114 + t * 24, 112 + t * 22]; }  // grey rock
+    else c = [222, 228, 236];                                                    // snow
+    const sn = ev > .72 ? sstep(.72, .84, ev) : 0; if (sn > 0) { c = [c[0] + (222 - c[0]) * sn, c[1] + (228 - c[1]) * sn, c[2] + (236 - c[2]) * sn]; }
+    out[0] = c[0] * lit; out[1] = c[1] * lit; out[2] = c[2] * lit * (lit < 1 ? 1.05 : 1); // shadowed snow goes blue
+    // small farms and fishing villages along the shore: red and ochre wooden houses
+    if (e < .3 && e > .03) { const hx = Math.floor(X / 4.5), hd = Math.floor(D / 3.5), hh = hash2(hx, hd); if (hh < .035 && vnoise(X * .02, D * .02) > .5) { const col = hh < .018 ? [150, 52, 40] : [196, 160, 80]; out[0] = col[0] * lit; out[1] = col[1] * lit; out[2] = col[2] * lit; } }
+    if (e > .03 && e < .3 && vnoise(X * .015 + 4, D * .015) > .7) { const t = vnoise(X * .4, D * .4); mix3(out, [100 + t * 20, 118 + t * 16, 70], .3); } // a clearing, a meadow
+  }
+
+  /* ---------- North Africa: the sea and the coast road, then sand, dunes, rocky escarpments, dry wadis ---------- */
+  const A_COAST = 1.25 * H;
+  const aCoast = X => A_COAST + 30 * Math.sin(X * .012) + 14 * (fbm(X * .02, 1, 2) - .5) - (Math.abs(X - 120) < 60 ? 70 * Math.cos((X - 120) / 60 * Math.PI / 2) : 0); // a harbour bay
+  const roadA = D => 210 + 60 * Math.sin(D * .0015 + 1);
+  function aHeight(X, D) { return Math.max(0, fbm(X * .004 + 9, D * .004, 4) - .55) * 3; }
+  function desert(X, D, out) {
+    const cst = aCoast(X);
+    if (D < cst) { const depth = Math.min(1, (cst - D) / 120), rip = vnoise(X * .6, D * 2.4); out[0] = 40 + 60 * (1 - depth) + (rip - .5) * 10; out[1] = 96 + 60 * (1 - depth) + (rip - .5) * 10; out[2] = 128 + 40 * (1 - depth) + (rip - .5) * 8; if (cst - D < 4) { out[0] = out[1] = out[2] = 236; } return; }
+    // sand, warm and pale, rippled into dunes whose crests catch the light
+    const t = fbm(X * .01, D * .01, 3), rip = Math.sin((X * .6 + D * .25) * .5 + fbm(X * .02, D * .02, 2) * 8);
+    out[0] = 206 + t * 22 + rip * 6; out[1] = 178 + t * 20 + rip * 5; out[2] = 128 + t * 16 + rip * 3;
+    const dune = fbm(X * .008 + 2, D * .016, 3), dl = Math.sin(dune * 20); if (dl > .85) { const k = (dl - .85) * 4; out[0] -= 30 * k; out[1] -= 30 * k; out[2] -= 26 * k; }
+    // the stony desert and the escarpments, hill-shaded
+    const e = aHeight(X, D); if (e > 0) { const lit = shadeHill(e, X, D, aHeight), g = vnoise(X * 1.2, D * 1.2); const k = Math.min(1, e * 3); mix3(out, [150 + g * 30, 118 + g * 22, 82 + g * 14], k); out[0] *= lit; out[1] *= lit; out[2] *= lit; }
+    // a dry wadi winding across
+    const w = Math.abs(fbm(X * .006 + 30, D * .006, 3) - .5); if (w < .02) mix3(out, [176, 150, 108], (1 - w / .02) * .7);
+    // the coast road and the tracks of a whole army
+    const dr = Math.abs(X - roadA(D)); if (dr < 2.2 && D > cst + 20) mix3(out, [98, 92, 84], (1 - dr / 2.2) * .9);
+    for (const a of [.35, -.5, .9]) { const tr = Math.abs(((X * Math.cos(a) + D * Math.sin(a)) * .05 + fbm(X * .01, D * .01, 2) * 3) % 1 - .5); if (tr < .012) mix3(out, [180, 154, 110], .5); }
+    // the town at the harbour: white walls, flat roofs
+    if (Math.abs(X - 120) < 70 && D > cst && D < cst + 90) { const bx = Math.floor(X / 6), bd = Math.floor(D / 6), hh = hash2(bx, bd); if (hh < .55) { const v = 206 + hh * 60; out[0] = v; out[1] = v - 4; out[2] = v - 14; if ((X % 6) < 1 || (D % 6) < 1) { out[0] *= .7; out[1] *= .7; out[2] *= .7; } } }
+    // scorched ground where the battle went through
+    if (fbm(X * .03 + 7, D * .03, 2) > .76) { out[0] *= .72; out[1] *= .7; out[2] *= .68; }
+  }
+
+  /* ---------- Normandy: the sea and the beaches, then the bocage: small fields walled with thick hedges, stone villages ---------- */
+  const F_COAST = 1.35 * H;
+  const fCoast = X => F_COAST + 14 * Math.sin(X * .01) + 6 * Math.sin(X * .04);
+  function normandy(X, D, out) {
+    const cst = fCoast(X);
+    if (D < cst - 34) { const depth = Math.min(1, (cst - 34 - D) / 120), rip = vnoise(X * .7, D * 2.2); out[0] = 46 + 30 * (1 - depth) + (rip - .5) * 10; out[1] = 78 + 30 * (1 - depth) + (rip - .5) * 10; out[2] = 88 + 24 * (1 - depth) + (rip - .5) * 8; const surf = cst - 34 - D; if (surf < 8) { const k = (1 - surf / 8) * (Math.sin(surf * 1.6 - X * .05) * .5 + .5); mix3(out, [230, 234, 232], k * .8); } return; }
+    if (D < cst) { const wet = (cst - D) / 34, t = vnoise(X * .8, D * 2); out[0] = 196 - wet * 50 + t * 10; out[1] = 182 - wet * 48 + t * 10; out[2] = 146 - wet * 40 + t * 8; if (Math.sin(D * 1.4 + X * .02) > .92) { out[0] *= .9; out[1] *= .9; out[2] *= .9; } return; } // the beach, wet below the tide line
+    if (D < cst + 16) { const t = vnoise(X * .5, D * .5); out[0] = 104 + t * 20; out[1] = 118 + t * 20; out[2] = 74; if (D < cst + 4) { out[0] *= .7; out[1] *= .7; out[2] *= .7; } return; } // the bluff
+    // the bocage: little fields, all shapes, behind banks of hedge and trees
+    const rg = hash2(Math.floor((X + 900) / 170), Math.floor(D / 190)), ra = (rg - .5) * 1.1, rc = Math.cos(ra), rs = Math.sin(ra);
+    const wx = X * rc - D * rs + (fbm(X * .025, D * .025, 2) - .5) * 26, wy = X * rs + D * rc + (fbm(X * .025 + 3, D * .025, 2) - .5) * 26;
+    const RH = 15 + 8 * rg, ry = Math.floor(wy / RH), fy = wy / RH - ry, cw = 13 + 18 * hash2(ry, 5), cxi = Math.floor((wx + hash2(ry, 6) * 40) / cw), fxc = (wx + hash2(ry, 6) * 40) / cw - cxi;
+    const id = hash2(cxi, ry), FC = [[104, 128, 66], [116, 136, 72], [96, 118, 60], [150, 140, 92], [124, 132, 70], [88, 110, 58]][(id * 6) | 0];
+    const tt = vnoise(X * .5, D * .5) * .6 + vnoise(X * 1.4, D * 1.4) * .4;
+    out[0] = FC[0] * (.92 + tt * .16); out[1] = FC[1] * (.92 + tt * .16); out[2] = FC[2] * (.92 + tt * .16);
+    if (id > .82) { const o = vnoise(X * 1.6, D * 1.6); if (o > .55) mix3(out, [62, 84, 44], .7); } // an orchard
+    const edge = Math.min(Math.min(fy, 1 - fy) * RH, Math.min(fxc, 1 - fxc) * cw);
+    if (edge < 2.6) { const tr = vnoise(X * .8, D * .8), k = (1 - edge / 2.6) * (.6 + .35 * tr); mix3(out, [44 + tr * 14, 60 + tr * 16, 36], k); } // hedges thick with trees
+    // stone villages and the town, grey roofs and pale walls
+    const vil = fbm(X * .006 + 70, D * .006, 3) + (D > 8 * H ? .25 : 0);
+    if (vil > .66) { const bx = Math.floor(X / 5), bd = Math.floor(D / 5), hh = hash2(bx, bd); if (hh < (vil - .6) * 2.2) { const v = 118 + hh * 70; out[0] = v; out[1] = v - 2; out[2] = v - 4; if (fract(X / 5) < .18 || fract(D / 5) < .18) { out[0] *= .75; out[1] *= .75; out[2] *= .75; } } }
+    // the roads, white with chalk dust
+    for (const [a, o] of [[.05, 140], [-.08, 260]]) { const dr = Math.abs(X - (o + D * a % 400) - 30 * Math.sin(D * .004 + o)); if (dr < 1.8) mix3(out, [176, 170, 152], (1 - dr / 1.8) * .85); }
+    // shell holes, thicker near the coast and in the town
+    const sh = hash2(Math.floor(X / 9), Math.floor(D / 9)); if (sh < (D < cst + 300 || D > 8 * H ? .1 : .025)) { const dx = fract(X / 9) - .5, dd = fract(D / 9) - .5, r = Math.hypot(dx, dd); if (r < .22) { out[0] = 82 - r * 60; out[1] = 72 - r * 60; out[2] = 58 - r * 50; } }
+  }
+  const iceAt = (X, D) => fbm(X * .011 + 31, D * .011, 4) + (vnoise(X * .07, D * .07) - .5) * .06 - .26 * (1 - sstep(70, 150, Math.abs(X - 180))) + sstep(0, 12 * H, D) * .06;
+  function arctic(X, D, out) {
+    const f = iceAt(X, D), sw = Math.sin((X * .25 + D * .9) * .32 + fbm(X * .02, D * .02, 2) * 6), rip = vnoise(X * .8, D * 2.4);
+    out[0] = 30 + sw * 3 + (rip - .5) * 6; out[1] = 46 + sw * 3 + (rip - .5) * 6; out[2] = 60 + sw * 4 + (rip - .5) * 5;
+    if (f > .56) { // brash ice, then the floes: white, a little blue in the hollows, ridged where they have been pressed together
+      const k = sstep(.56, .62, f), t = fbm(X * .05, D * .05, 3) * .7 + vnoise(X * .4, D * .4) * .3, crack = Math.abs(fbm(X * .02 + 5, D * .02, 3) - .5);
+      const ice = [192 + t * 36, 203 + t * 30, 212 + t * 26];
+      if (crack < .012 && f > .64) { ice[0] = 60; ice[1] = 80; ice[2] = 96; }                    // a crack of open water across the floe
+      else if (crack < .03) { ice[0] -= 22; ice[1] -= 18; ice[2] -= 10; }                       // pressed up into a ridge beside it
+      if (f < .62) { ice[0] *= .82; ice[1] *= .86; ice[2] *= .92; } // the soft grey edge of broken ice
+      mix3(out, ice, k);
+    } else if (f > .52) { const k = (f - .52) / .04; if (vnoise(X * .35, D * .35) > 1 - k * .35) mix3(out, [150, 166, 178], .45); } // loose pieces drifting off the edge
+  }
+  const WORLDS = { norway, desert, normandy, arctic };
+  const WATER = { arctic: (X, D) => iceAt(X, D) < .58, norway: (X, D) => !(D >= nCoast(X) && nAfMask(X, D) > .98) && nWater(X, D), desert: (X, D) => D < aCoast(X), normandy: (X, D) => D < fCoast(X) - 34 };
+  const worldOf = r => (r && r.world) || 'england';
+
   /* ---------- painting a strip, a few rows at a time ---------- */
   // strip i covers D from i*H to (i+1)*H; its canvas is gw units wide, X from -off to gw-off
   function start(i, gw, kp, route) {
@@ -186,10 +318,10 @@ const TERR = (() => {
     return { i, gw, kp, w, h, cv, cx, img, row: 0, done: false, fires: [], route };
   }
   // a square of ground centred on (cx, cd), size units across, north up: for circling over one place
-  function area(cx, cd, size, kp) {
+  function area(cx, cd, size, kp, world) {
     const w = Math.ceil(size * kp), cv = document.createElement('canvas'); cv.width = w; cv.height = w;
     const c2 = cv.getContext('2d');
-    return { i: 0, gw: 360, kp, w, h: w, cv, cx: c2, img: c2.createImageData(w, w), row: 0, done: false, fires: [], route: { d0: 0, dir: 1 }, area: { x0: cx - size / 2, d1: cd + size / 2 }, size };
+    return { i: 0, gw: 360, kp, w, h: w, cv, cx: c2, img: c2.createImageData(w, w), row: 0, done: false, fires: [], route: { d0: 0, dir: 1, world }, area: { x0: cx - size / 2, d1: cd + size / 2 }, size };
   }
   const tmp = [0, 0, 0];
   function step(job, rows) {
@@ -199,7 +331,7 @@ const TERR = (() => {
       const D = job.area ? job.area.d1 - (y + .5) / kp : job.route.d0 + job.route.dir * ((i + 1) * H - (y + .5) / kp);
       for (let x = 0; x < w; x++) {
         const X = job.area ? job.area.x0 + (x + .5) / kp : (x + .5) / kp - off;
-        ground(X, D, tmp);
+        const wf = WORLDS[job.route.world]; if (wf) wf(X, D, tmp); else ground(X, D, tmp);
         let r = tmp[0], g = tmp[1], b = tmp[2];
         // the shadows of high cloud, the haze of distance, the grain of the film
         const cs = fbm(X * .005 + 50, D * .005, 3); const sh = 1 - .12 * sstep(.58, .74, cs); r *= sh; g *= sh; b *= sh;
@@ -219,10 +351,12 @@ const TERR = (() => {
       const night = job.route.night;
       for (let n = 0; n < (job.area ? 0 : night ? 90 : 40); n++) {
         const X = R() * 400 - 20, Dy = R() * H, D = job.route.d0 + job.route.dir * (i * H + Dy);
-        if (D > CITY0 + 300 && urban(X, D) > .7 && !isWater(X, D) && fbm(X * .02 + 9, D * .02, 2) > (night ? .6 : .66)) job.fires.push([X + off, H - Dy]);
+        if (!job.route.world && D > CITY0 + 300 && urban(X, D) > .7 && !isWater(X, D) && fbm(X * .02 + 9, D * .02, 2) > (night ? .6 : .66)) job.fires.push([X + off, H - Dy]);
       }
     }
     return job.done;
   }
-  return { area, start, step, isWater, urban, H, CITY0, AF_X, AF_D };
+  const isWaterW = (X, D, world) => world && WATER[world] ? WATER[world](X, D) : isWater(X, D);
+  const urbanW = (X, D, world) => world && world !== 'england' ? 0 : urban(X, D);
+  return { fjordX, fjordW, N_COAST, NAF_X, NAF_D, NAF_ANG, nRunway, area, start, step, isWater: isWaterW, urban: urbanW, H, CITY0, AF_X, AF_D };
 })();

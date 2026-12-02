@@ -176,9 +176,9 @@ let SCROLL = 40;             // units per second; each mission sets its own
 let M = null;                // the mission being flown
 let ROUTE = Object.assign({ key: 'menu', night: false }, MENU_ROUTE);
 function setRoute(r, night) {
-  const key = r.d0 + ':' + r.dir + ':' + !!night;
+  const key = r.d0 + ':' + r.dir + ':' + !!night + ':' + (r.world || '');
   if (key === ROUTE.key) return;
-  ROUTE = { d0: r.d0, dir: r.dir, night: !!night, key }; V.jobs = {}; V.fires = {};
+  ROUTE = { d0: r.d0, dir: r.dir, night: !!night, world: r.world, key }; V.jobs = {}; V.fires = {};
 }
 function setMission(id) { M = MISSIONS[id]; M.id = id; setRoute(M.route, M.night); }
 const routeD = y => ROUTE.d0 + ROUTE.dir * (G.dist + H - y);        // the ground under a point on screen
@@ -187,22 +187,23 @@ const finalAt = () => M ? M.final[0] : 120;
 const ORBIT_W = .05, ORBIT_SIZE = 1300;                       // circling: radians a second, and the ground painted for it
 const orbiting = () => M && M.orbit && G.mode !== 'title';
 const orbitC = () => [W / 2, H * .56];
+const orbitXD = () => M && M.orbit && M.orbit.X != null ? [M.orbit.X, M.orbit.D] : [TERR.AF_X, TERR.AF_D]; // the place we circle over
 function screenToGround(x, y) { // the ground [X, D] under a point on screen
   if (!orbiting()) return [x, routeD(y)];
-  const [ox, oy] = orbitC(), c = Math.cos(-G.ang), s = Math.sin(-G.ang), dx = x - ox, dy = y - oy;
-  return [TERR.AF_X + dx * c - dy * s, TERR.AF_D - (dx * s + dy * c)];
+  const [ox, oy] = orbitC(), [cX, cD] = orbitXD(), c = Math.cos(-G.ang), s = Math.sin(-G.ang), dx = x - ox, dy = y - oy;
+  return [cX + dx * c - dy * s, cD - (dx * s + dy * c)];
 }
 function groundToScreen(X, D) {
   if (!orbiting()) return [X, routeY(D)];
-  const [ox, oy] = orbitC(), c = Math.cos(G.ang), s = Math.sin(G.ang), qx = X - TERR.AF_X, qy = TERR.AF_D - D;
+  const [ox, oy] = orbitC(), [cX, cD] = orbitXD(), c = Math.cos(G.ang), s = Math.sin(G.ang), qx = X - cX, qy = cD - D;
   return [ox + qx * c - qy * s, oy + qx * s + qy * c];
 }
 function spin(o, da, kx, ky) { // turn a thing that sits on the ground along with it
   const [ox, oy] = orbitC(), c = Math.cos(da), s = Math.sin(da), x = o[kx || 'x'] - ox, y = o[ky || 'y'] - oy;
   o[kx || 'x'] = ox + x * c - y * s; o[ky || 'y'] = oy + x * s + y * c;
 }
-function orbitJob() { // the square of ground around Biggin Hill, painted a little each frame until it is ready
-  if (!V.orbit) V.orbit = TERR.area(TERR.AF_X, TERR.AF_D, ORBIT_SIZE, clamp(V.s * V.dpr * .32, .5, .75));
+function orbitJob() { // the square of ground we circle over, painted a little each frame until it is ready
+  if (!V.orbit || V.orbitKey !== M.id) { const [cX, cD] = orbitXD(); V.orbit = TERR.area(cX, cD, ORBIT_SIZE, clamp(V.s * V.dpr * .32, .5, .75), ROUTE.world); V.orbitKey = M.id; }
   return V.orbit;
 }
 const TYPES = {
@@ -211,11 +212,13 @@ const TYPES = {
   bf110: { size: 68, hp: 14, speed: 110, score: 400, coins: 3, fire: [.9, 1.3] },
   he111: { size: 104, hp: 30, speed: 26, score: 600, coins: 5, fire: [1.1, 1.6] },
   do17: { size: 80, hp: 16, speed: 34, score: 450, coins: 4, fire: [1.2, 1.8] },
-  ju88: { size: 86, hp: 22, speed: 40, score: 550, coins: 5, fire: [1, 1.5] }
+  ju88: { size: 86, hp: 22, speed: 40, score: 550, coins: 5, fire: [1, 1.5] },
+  fw190: { size: 46, hp: 6, speed: 190, score: 180, coins: 2, fire: [1.1, 1.6] },
+  ar196: { size: 52, hp: 5, speed: 110, score: 150, coins: 2, fire: [1.4, 2] }
 };
 const GUN_MAX = 6;
 
-const G = { ang: 0, diff: 1, spd: 1, mini: null, ships: [], bombs: [], decals: [], lights: [], flares: [], final: null, field: null, friends: [], strike: null, balloons: [], balloonT: 0, mode: 'title', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], clouds: [], hiClouds: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, msg: null, endT: 0 };
+const G = { gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null, ang: 0, diff: 1, spd: 1, mini: null, ships: [], bombs: [], decals: [], lights: [], flares: [], final: null, field: null, friends: [], strike: null, balloons: [], balloonT: 0, mode: 'title', t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], clouds: [], hiClouds: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, msg: null, endT: 0 };
 const P = { wing: [], strikes: 1, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: 4, max: 4, gun: 1, rolls: 3, rollT: 0, inv: 0, fireT: 0, rocketT: 0, alive: true, bank: 0 };
 const V = { cw: 1, ch: 1, dpr: 1, s: 1, ox: 0, oy: 0, chunks: {} };
 const cv = $('game'), cx = cv.getContext('2d');
@@ -237,8 +240,9 @@ window.addEventListener('resize', layout);
 /* ---------- the plane as the hangar has left it ---------- */
 function loadout() {
   const u = Save.d.up;
-  return { max: 4 + u.armour, speed: 230 * (1 + .07 * u.engine), gun: 1, rolls: 3 + u.rolls, strikes: 1 + u.radio, magnet: 80 * (1 + .25 * u.magnet),
-    cannons: u.cannons, wing: u.wing, bigwing: u.bigwing > 0, ammo: Save.d.ammo || 'std' };
+  const pil = curPilot(), lunde = pil.id === 'lunde'; // the pilot brings his own aircraft
+  return { max: 4 + u.armour, speed: 230 * (1 + .07 * u.engine), gun: 1, rolls: 3 + u.rolls + (lunde ? 1 : 0), strikes: 1 + u.radio, magnet: 80 * (1 + .25 * u.magnet),
+    cannons: Math.min(2, u.cannons + (lunde ? 1 : 0)), wing: u.wing, bigwing: u.bigwing > 0, ammo: Save.d.ammo || 'std', plane: pil.sprite || 'spitfire' };
 }
 
 /* ---------- starting and ending ---------- */
@@ -246,15 +250,20 @@ let groupId = 0;
 function startMission() {
   groupId = 0;
   RNG = mulberry32(1940);
-  Object.assign(G, { ships: [], bombs: [], decals: [], lights: [], flares: [], ang: 0, final: null, mini: null, finalSpawned: false, winning: 0, failWhy: null, field: M.obj === 'airfield' ? { hp: 100, flash: 0 } : null, convoyT: M.obj === 'convoy' ? 6 : 0, friends: [], strike: null, balloons: [], balloonT: 0, mode: 'play', seen: 0, t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, endT: 0, msg: { text: M.start.text, sub: M.start.sub, t: 0 } });
+  Object.assign(G, { saidWin: false, ships: [], bombs: [], decals: [], lights: [], flares: [], ang: 0, final: null, mini: null, finalSpawned: false, winning: 0, failWhy: null, field: M.obj === 'airfield' ? { hp: 100, flash: 0 } : null, convoyT: M.obj === 'convoy' ? 6 : 0, friends: [], strike: null, balloons: [], balloonT: 0, mode: 'play', seen: 0, t: 0, dist: 0, shake: 0, flash: 0, enemies: [], pb: [], eb: [], fx: [], items: [], wave: 0, groups: {}, score: 0, coinsRun: 0, kills: 0, shots: 0, hits: 0, boss: null, endT: 0, msg: { text: M.start.text, sub: M.start.sub, t: 0 } });
   const lo = loadout();
-  Object.assign(P, { cannons: lo.cannons, cannonT: 0, ammo: lo.ammo, bigwing: lo.bigwing, baseWing: lo.wing, wing: [], strikes: lo.strikes, lives: 3, speed: lo.speed, magnet: lo.magnet, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: lo.max, max: lo.max, gun: lo.gun, rolls: lo.rolls, rollT: 0, inv: 1.5, fireT: 0, rocketT: 0, alive: true, bank: 0, enter: 0 });
+  Object.assign(P, { plane: lo.plane, cannons: lo.cannons, cannonT: 0, ammo: lo.ammo, bigwing: lo.bigwing, baseWing: lo.wing, wing: [], strikes: lo.strikes, lives: 3, speed: lo.speed, magnet: lo.magnet, x: W / 2, y: H - 110, vx: 0, vy: 0, hp: lo.max, max: lo.max, gun: lo.gun, rolls: lo.rolls, rollT: 0, inv: 1.5, fireT: 0, rocketT: 0, alive: true, bank: 0, enter: 0 });
   G.clouds = []; G.hiClouds = [];
   for (let i = 0; i < 6; i++) G.clouds.push(newCloud(rnd(-100, H), false));
   for (let i = 0; i < 3; i++) G.hiClouds.push(newCloud(rnd(-300, H), true));
   const idx = Math.max(0, MISSION_ORDER.indexOf(M.id));
   if (M.orbit) { const j = orbitJob(); while (!TERR.step(j, 200)); }
-  G.diff = 1 + idx * .12; G.spd = 1 + idx * .05; // the later the mission, the more and the faster they fire
+  G.diff = 1 + idx * .12; G.spd = Math.min(1.35, 1 + idx * .05); // the later the mission, the more and the faster they fire
+  Object.assign(G, { gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null });
+  if (M.ground) gSpawnList(M.ground);
+  if (M.setup) SETUPS[M.setup]();
+  for (const o of G.gnd) gScreen(o);
+  if (M.obj === 'strike') G.tgt = { need: M.need, done: 0, lost: 0, total: G.gnd.filter(o => o.tgt).length, what: M.what || 'TARGETS' };
   for (let i = 0; i < lo.wing; i++) addWingman(i ? -1 : 1);
   UI.hideAll(); $('hud').hidden = false;
   Snd.init(); Snd.engine(true); Snd.radio(); 
@@ -328,10 +337,21 @@ function spawnWave(w) {
     for (let i = 0; i < 2; i++) { G.groups[g].left++; G.groups[g].n++; enemy('bf109', W * (.2 + .6 * i), -200 - i * 30, 'escort', { g, ph: i }); }
   }
   if (kind === 'condor') spawnBoss();
+  // torpedo bombers, low over the water, each with a ship picked out
+  if (kind === 'torp') for (let i = 0; i < n; i++) enemy(type, o.from > 0 ? W + 70 + i * 50 : -70 - i * 50, (o.y || 200) + (i - (n - 1) / 2) * 64, 'torpedo', { g, ph: i, dir: -o.from, alt: .35, noTurret: true, hp: 8, max: 8 });
+  if (kind === 'comb') for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1; enemy(type, side > 0 ? W + 70 + (i >> 1) * 14 : -70 - (i >> 1) * 14, 70 + (i >> 1) * 58, 'torpedo', { g, ph: i, dir: -side, alt: .35, noTurret: true, hp: 8, max: 8 }); } // line abreast from both sides at once: the Golden Comb
+  // fighters that stay and fight: in from above, then round and round after you
+  if (kind === 'hunt' || kind === 'aces') for (let i = 0; i < n; i++) enemy(type, W * (.2 + .6 * (i % 2)) + rnd(-20, 20), -50 - i * 40, 'hunt', Object.assign({ g, ph: i, side: i % 2 ? 1 : -1, hd: Math.PI / 2, stay: o.stay || 14 }, kind === 'aces' ? { keep: true, hp: 14, max: 14, stay: 999 } : {}));
+  if (kind === 'floats') for (let i = 0; i < n; i++) enemy(type, o.from > 0 ? W + 40 + i * 60 : -40 - i * 60, o.y + (i % 2) * 40, 'cross', { g, dir: -o.from, ph: i });
+  if (o.rockets) for (const e of G.enemies) if (e.g === g) e.rockets = true;
 }
 // the closing fight: one group that holds its ground, with its strength shown at the top
 function spawnFinal(f) {
   const [t, kind, type, n, o, label, sub] = f;
+  if (kind === 'ground') { // already on the map: it is whatever is marked final
+    const fin = G.gnd.filter(x => x.final && gLive(x) && !GK[x.kind].shield);
+    G.final = { gnd: true, label, total: fin.reduce((a, x) => a + x.max, 0) }; G.msg = { text: label, sub, t: 0 }; Snd.radio(); return;
+  }
   spawnWave([t, kind, type, n, o]);
   const g = groupId;
   G.final = kind === 'condor' ? { condor: true } : { g, label, total: G.enemies.filter(e => e.g === g).reduce((a, e) => a + e.max, 0) };
@@ -458,9 +478,13 @@ function update(dt) {
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 2.5);
   if (G.msg) { G.msg.t += dt; if (G.msg.t > 3.2) G.msg = null; }
   const playing = G.mode === 'play';
-  SCROLL = M ? M.scroll : 40;
+  // the scroll stops while we deal with something on the ground (a fort, an airfield), then picks up again
+  if (playing && !G.hold) for (const o of G.gnd) if (o.hold && !o.held && gLive(o) && o.y >= o.hold.y) { o.held = true; G.hold = { o, T: o.hold.T }; }
+  if (G.hold) { G.hold.T -= dt; const h = G.hold, open = h.o.hold.grp ? G.gnd.some(x => x.grp === h.o.hold.grp && (x.tgt || x.final) && gLive(x)) : gLive(h.o); if (h.T <= 0 || !open || !playing) G.hold = null; }
+  G.sk += ((G.hold ? 0 : 1) - G.sk) * Math.min(1, dt * 1.1);
+  SCROLL = M ? M.scroll * G.sk : 40;
   G.dist += SCROLL * dt * (G.mode === 'won' ? 2 : 1);
-  for (const c of G.clouds) { c.y += SCROLL * c.sp * dt; if (c.y > H + 80) Object.assign(c, newCloud(-c.h - rnd(0, 200) - (TERR.urban(W / 2, routeD(0)) > .5 ? rnd(300, 700) : 0), false)); }
+  for (const c of G.clouds) { c.y += SCROLL * c.sp * dt; if (c.y > H + 80) Object.assign(c, newCloud(-c.h - rnd(0, 200) - (TERR.urban(W / 2, routeD(0), ROUTE.world) > .5 ? rnd(300, 700) : 0), false)); }
   for (const c of G.hiClouds) { c.y += SCROLL * c.sp * dt; if (c.y > H + 120) Object.assign(c, newCloud(-c.h - rnd(100, 500), true)); }
   if (playing) {
     while (G.wave < M.waves.length && G.t >= M.waves[G.wave][0]) spawnWave(M.waves[G.wave++]);
@@ -469,7 +493,7 @@ function update(dt) {
     updatePlayer(dt);
   } else if (G.mode === 'won') { G.endT += dt; P.y -= dt * 60 * G.endT; }
   else G.endT += dt;
-  groundFires(dt); balloons(dt); updateShips(dt, playing); updateBombs(dt); updateNight(dt);
+  groundFires(dt); balloons(dt); updateShips(dt, playing); updateGround(dt, playing); updateTorps(dt); updateBombs(dt); updateNight(dt);
   if (orbiting() && G.mode !== 'brief') {
     const da = ORBIT_W * dt; G.ang += da;
     for (const d of G.decals) spin(d, da);
@@ -494,8 +518,19 @@ function update(dt) {
   }
   G.fx = G.fx.filter(f => f.t < f.life);
   // the end: the closing fight is over, or what we defend is lost
-  if (playing && G.final && !G.final.condor && !G.winning && G.finalSpawned && !G.enemies.some(e => e.g === G.final.g)) { G.winning = 1.8; G.msg = { text: M.win[0].toUpperCase(), sub: '', t: 0 }; }
+  const finalDone = G.final && (G.final.gnd ? !G.gnd.some(o => o.final && gLive(o) && !GK[o.kind].shield) : !G.final.condor && !G.enemies.some(e => e.g === G.final.g));
+  if (playing && finalDone && !G.winning && G.finalSpawned) {
+    if (G.tgt && G.tgt.done < G.tgt.need) failMission(M.short || 'Too few targets destroyed');
+    else if (M.finale === 'bombers') { G.winning = 5; G.boomT = 1.2; G.msg = { text: 'BOMBERS GOING IN', sub: 'The guns are silent', t: 0 }; Snd.radio(); }
+    else { G.winning = 1.8; G.msg = { text: M.win[0].toUpperCase(), sub: '', t: 0 }; }
+  }
+  if (G.winning > 0 && M.finale === 'bombers') { // the strike goes in on the ship: bomb after bomb along its length
+    G.boomT -= dt; const B = G.gnd.find(o => o.kind === 'battleship');
+    if (B && G.boomT <= 0 && G.winning > .8) { G.boomT = rnd(.18, .4); const u = rnd(-.45, .45) * GK.battleship.L, v = rnd(-.6, .6) * GK.battleship.B; const x = B.x + Math.cos(B.sa) * u - Math.sin(B.sa) * v, y = B.y + Math.sin(B.sa) * u + Math.cos(B.sa) * v; if (Math.random() < .35) G.fx.push({ k: 'splash', x: x + rnd(-30, 30), y: y + rnd(-30, 30), vx: 0, vy: 0, t: 0, life: 1.2, r: 14, ground: true }); else explode(x, y, 1.3); }
+    if (G.winning < 2.2 && !G.saidWin) { G.saidWin = true; G.msg = { text: M.win[0].toUpperCase(), sub: '', t: 0 }; }
+  }
   if (G.winning > 0 && (G.winning -= dt) <= 0) endMission(true);
+  if (playing && G.tgt && G.tgt.total - G.tgt.lost < G.tgt.need) failMission(M.short || 'Too many got away');
   if (playing && G.ships.length && G.ships.every(s => s.sunk)) failMission('The convoy is lost');
   if (playing && G.field && G.field.hp <= 0) failMission('Biggin Hill is out of action');
   if (G.result && G.endWait > 0 && (G.endWait -= dt) <= 0) { const R = G.result; G.result = null; $('hud').hidden = true; UI.result(R); }
@@ -593,7 +628,7 @@ function hurtPlayer(n) {
   if (P.hp === 1) Snd.alarm();
   if (P.hp <= 0) {
     explode(P.x, P.y, 1.4);
-    G.fx.push({ k: 'wreck', type: 'spitfire', x: P.x, y: P.y, vx: P.vx * .3, vy: 30, rot: 0, spin: 3, size: 56, t: 0, life: 1.5, drag: .8, ground: true });
+    G.fx.push({ k: 'wreck', type: P.plane || 'spitfire', x: P.x, y: P.y, vx: P.vx * .3, vy: 30, rot: 0, spin: 3, size: 56, t: 0, life: 1.5, drag: .8, ground: true });
     P.lives--;
     if (P.lives <= 0) { P.alive = false; endMission(false); return; }
     // a fresh aircraft comes up from behind, one gun step down, its wingmen gone
@@ -603,7 +638,7 @@ function hurtPlayer(n) {
     G.msg = { text: P.lives === 1 ? 'LAST AIRCRAFT' : P.lives + ' AIRCRAFT LEFT', sub: '', t: .8 };
   }
 }
-function shoot(x, y, a, speed) { speed *= G.spd || 1; G.eb.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 4 }); }
+function shoot(x, y, a, speed, o) { speed *= G.spd || 1; const b = { x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 4, t: 0 }; if (o) Object.assign(b, o); G.eb.push(b); return b; }
 function fireAt(e, speed, spread, n) {
   const a = Math.atan2(P.y - e.y, P.x - e.x);
   for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * spread; shoot(e.x + Math.cos(b) * e.size * .3, e.y + Math.sin(b) * e.size * .3, b, speed); }
@@ -673,13 +708,39 @@ function updateEnemies(dt, playing) {
     }
     else if (e.path === 'lowrun') { e.vy = 215; e.vx = Math.sin(e.t * 1.2 + e.ph) * 22; canFire = e.y > P.y + 20; } // the rear gunner fires once it is past you
     else if (e.path === 'divebomb') { divebomb(e, dt, playing); canFire = false; }
+    else if (e.path === 'torpedo') { // in from the side, low over the water, lined up on a ship; the torpedo away, then on over the convoy and out
+      if (!e.dropped) {
+        const live = G.ships.filter(s => !s.sunk), tg = live.length ? live.reduce((a, s) => Math.abs(s.y - e.y) < Math.abs(a.y - e.y) ? s : a) : null;
+        e.vx = e.dir * 72; e.vy = tg ? clamp((tg.y - e.y) * .8, -40, 40) : 0;
+        if (tg && (tg.x - e.x) * e.dir < 118 && (tg.x - e.x) * e.dir > 0 && e.x > 4 && e.x < W - 4) { e.dropped = true; if (playing) G.torps.push({ x: e.x + e.dir * 12, y: e.y, vx: e.dir * 80, t: 0 }); if (Snd.rate('splT', 200)) Snd.splash(); }
+      } else { e.vx = e.dir * Math.min(170, Math.abs(e.vx) + 120 * dt); e.vy *= 1 - 2 * dt; e.alt = Math.min(1, (e.alt || .35) + dt * .4); }
+      canFire = e.dropped && (e.x - P.x) * e.dir > 20; // the rear gunner, once it is past you
+    }
+    else if (e.path === 'hunt') { // dogfighting: work round above you, dive through, break away, come round again
+      const d = Math.hypot(P.x - e.x, P.y - e.y);
+      if (e.t > e.stay) steer(e, 240, -Math.PI / 2, 2, dt); // out of fuel and ammunition: home
+      else if (e.brk > 0) { e.brk -= dt; steer(e, 245, null, 0, dt); }
+      else {
+        const tx = clamp(P.x + e.side * 70, 30, W - 30), ty = clamp(P.y - 170, 50, H - 200);
+        steer(e, 210, Math.atan2(ty - e.y, tx - e.x), 2.3, dt);
+        if (d < 90) { e.brk = .8; e.side = -e.side; }
+        if (e.x < 8 || e.x > W - 8 || e.y > H - 40) { e.brk = 0; steer(e, 210, Math.atan2(H * .4 - e.y, W / 2 - e.x), 4, dt); }
+      }
+      const ang = Math.atan2(P.y - e.y, P.x - e.x), off = Math.abs(Math.atan2(Math.sin(ang - e.hd), Math.cos(ang - e.hd)));
+      canFire = off < .4 && d < 300 && e.t < e.stay;
+      if (e.keep && e.t > e.stay) e.keep = false;
+    }
     else if (e.path === 'escort') { e.vy = e.t < 2 ? 120 : 30; e.vx = Math.sin(e.t * 1.3 + e.ph * 2) * 90; if (e.t > 9) e.vy = 160; }
     e.x += e.vx * dt; e.y += e.vy * dt;
     // nose along the flight path, turning smoothly
     const level = e.path === 'bomber' || e.path === 'heavy' || e.path === 'boss' || e.path === 'leader' || (e.path === 'escort' && e.vy < 60);
     const want = level ? Math.PI - clamp(e.vx / 400, -.3, .3) : Math.atan2(e.vy, e.vx) + Math.PI / 2;
     let dr = want - e.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); e.rot += dr * Math.min(1, dt * 8);
-    if (playing && e.burst > 0) { e.bT -= dt; if (e.bT <= 0) { e.bT = .09; e.burst--; fireAt(e, 240, 0, 1); } }
+    if (playing && e.burst > 0) { e.bT -= dt; if (e.bT <= 0) { e.bT = .09; e.burst--; if (e.lead) { const a = leadAng(e.x, e.y, 255) + rnd(-.03, .03); shoot(e.x + Math.cos(a) * e.size * .3, e.y + Math.sin(a) * e.size * .3, a, 255); Snd.eshot(); } else fireAt(e, 240, 0, 1); } }
+    if (playing && e.rockets && e.y > 20 && e.y < H * .62) { // a pair of heavy rockets from under the wings, aimed where you are going
+      e.rkT = (e.rkT == null ? rnd(1, 2) : e.rkT) - dt;
+      if (e.rkT <= 0) { e.rkT = rnd(3.2, 4.2) / (G.diff || 1); const c = Math.cos(e.rot), s = Math.sin(e.rot); for (const sd of [-1, 1]) { const rx = e.x + sd * .22 * e.size * c, ry = e.y + sd * .22 * e.size * s; shoot(rx, ry, leadAng(rx, ry, 220), 90, { k: 'rocket', r: 5.5, dmg: 2, acc: 260, max: 320 }); } Snd.rocket(); }
+    }
     if (e.burn > 0) { e.burn -= dt; e.burnAcc = (e.burnAcc || 0) + dt * 1.6; if (e.burnAcc >= 1) { e.burnAcc -= 1; damage(e, 1); } if (Math.random() < dt * 24) G.fx.push({ k: 'fire', x: e.x + rnd(-e.size * .15, e.size * .15), y: e.y + rnd(-e.size * .1, e.size * .1), vx: rnd(-10, 10), vy: -30, t: 0, life: .35, r: rnd(3, 6) * e.size / 60, drag: 1 }); }
     if (e.turrets && playing && e.y > 0 && e.y < H - 120) for (const t of e.turrets) {
       if (t.hp <= 0) continue; if (t.flash > 0) t.flash -= dt * 6;
@@ -693,6 +754,8 @@ function updateEnemies(dt, playing) {
       if (e.fireT <= 0) {
         e.fireT = rnd(T.fire[0], T.fire[1]) / (G.diff || 1);
         if (e.type === 'bf109') fireAt(e, 210, 0, 1);
+        else if (e.type === 'fw190') { e.burst = 3; e.bT = 0; e.lead = true; }
+        else if (e.type === 'ar196') fireAt(e, 190, .12, 2);
         else if (e.type === 'bf110') fireAt(e, 200, .16, 3);
         else if (e.type === 'ju87') fireAt(e, 190, .2, 2);
         else if (e.path === 'boss') { // the closing bombers: their gunners take turns with patterns
@@ -767,7 +830,7 @@ function impact(b) {
   const x = b.tx, y = b.ty;
   if (b.ship && !b.ship.sunk && Math.abs(x - b.ship.x) < 9 && Math.abs(y - b.ship.y) < b.ship.L * .5) { hitShip(b.ship); explode(x, y, .7, true); Snd.boom(1); return; }
   const [gX, gD] = screenToGround(x, y);
-  if (TERR.isWater(gX, gD)) { G.fx.push({ k: 'splash', x, y, vx: 0, vy: 0, t: 0, life: 1, r: 9, ground: true }); if (Snd.rate('spl', 120)) Snd.splash(); return; }
+  if (TERR.isWater(gX, gD, ROUTE.world)) { G.fx.push({ k: 'splash', x, y, vx: 0, vy: 0, t: 0, life: 1, r: 9, ground: true }); if (Snd.rate('spl', 120)) Snd.splash(); return; }
   G.decals.push({ x, y, r: rnd(3.5, 5.5) });
   G.fx.push({ k: 'flashb', x, y, vx: 0, vy: 0, t: 0, life: .2, r: 22, ground: true });
   for (let i = 0; i < 4; i++) G.fx.push({ k: 'smoke', x: x + rnd(-4, 4), y: y + rnd(-4, 4), vx: rnd(-10, 10), vy: rnd(-10, 10), t: 0, life: rnd(1.2, 2), r: rnd(5, 8), drag: 1, ground: true });
@@ -775,10 +838,29 @@ function impact(b) {
   if (Snd.rate('thud', 90)) Snd.tone(65, .35, 'sine', .14, 30);
   if (G.field) { const ax = gX - TERR.AF_X, ad = gD - TERR.AF_D; if (Math.abs(ax) < 160 && Math.abs(ad) < 116) { G.field.hp = Math.max(0, G.field.hp - (b.heavy ? 5 : 2.5)); G.field.flash = 1; } }
 }
+/* ---------- torpedoes: a dark streak under the water, and its wake ---------- */
+function updateTorps(dt) {
+  for (const t of G.torps) {
+    t.t += dt; t.x += t.vx * dt;
+    for (const s of G.ships) if (!s.sunk && Math.abs(t.x - s.x) < 5 && Math.abs(t.y - s.y) < s.L * .5) {
+      t.dead = true; hitShip(s);
+      explode(t.x, t.y, .9, true); Snd.boom(2); G.fx.push({ k: 'splash', x: t.x, y: t.y, vx: 0, vy: 0, t: 0, life: 1.4, r: 16, ground: true }); break;
+    }
+  }
+  G.torps = G.torps.filter(t => !t.dead && t.x > -30 && t.x < W + 30);
+}
+function drawTorps(k) {
+  for (const t of G.torps) {
+    const d = Math.sign(t.vx), len = Math.min(70, t.t * 80), x0 = t.x - d * len, g = cx.createLinearGradient(x0 * k, 0, t.x * k, 0);
+    g.addColorStop(0, 'rgba(236,244,246,0)'); g.addColorStop(1, 'rgba(236,244,246,.75)');
+    cx.strokeStyle = g; cx.lineWidth = 2.4 * k; cx.beginPath(); cx.moveTo(x0 * k, t.y * k); cx.lineTo(t.x * k, t.y * k); cx.stroke();
+    cx.fillStyle = 'rgba(20,26,30,.85)'; ell(cx, (t.x + d * 3) * k, t.y * k, 4 * k, 1.3 * k); cx.fill();
+  }
+}
 /* ---------- the convoy ---------- */
 function spawnConvoy() {
   const v = SCROLL - 1.5; // they sail the way we fly, a little slower
-  G.ships = [[110, 140, 'collier'], [235, 110, 'collier'], [110, 250, 'collier'], [235, 220, 'collier'], [172, 330, 'destroyer']]
+  G.ships = (M.camp === 'nor' ? [[148, 150, 'collier'], [212, 120, 'collier'], [148, 260, 'collier'], [212, 230, 'collier'], [180, 340, 'destroyer']] : [[110, 140, 'collier'], [235, 110, 'collier'], [110, 250, 'collier'], [235, 220, 'collier'], [172, 330, 'destroyer']])
     .map(([x, y, kind]) => ({ x, y, kind, v, L: kind === 'destroyer' ? 44 : 36, hp: kind === 'destroyer' ? 5 : 4, max: kind === 'destroyer' ? 5 : 4, t: rnd(0, 5), sunk: false, sink: 0, flash: 0 }));
 }
 function hitShip(s) {
@@ -798,7 +880,7 @@ function drawShip(s, k) {
   cx.save(); cx.translate(s.x * k, s.y * k); cx.scale(k, k);
   if (s.sunk) { cx.fillStyle = 'rgba(14,16,14,' + Math.min(.5, s.sink * .2) + ')'; ell(cx, 0, 0, L * .6 + Math.min(s.sink, 4) * 3, B * 1.3 + Math.min(s.sink, 4) * 1.5); cx.fill(); } // the oil
   cx.globalAlpha = a;
-  if (!s.sunk) { const wk = cx.createLinearGradient(0, L * .5, 0, L * 2.6); wk.addColorStop(0, 'rgba(236,244,246,.5)'); wk.addColorStop(1, 'rgba(236,244,246,0)'); cx.fillStyle = wk; poly(cx, [-B * .45, L * .45, -B * 2.2, L * 2.6, B * 2.2, L * 2.6, B * .45, L * .45]); cx.fill(); cx.fillStyle = 'rgba(240,248,250,.6)'; ell(cx, 0, -L * .5, B * .4, 1.2); cx.fill(); }
+  if (!s.sunk) { const wk = cx.createLinearGradient(0, L * .5, 0, L * 2); wk.addColorStop(0, 'rgba(236,244,246,.4)'); wk.addColorStop(1, 'rgba(236,244,246,0)'); cx.fillStyle = wk; poly(cx, [-B * .4, L * .45, -B * 1.4, L * 2, -B * .9, L * 2, -B * .1, L * .5, B * .1, L * .5, B * .9, L * 2, B * 1.4, L * 2, B * .4, L * .45]); cx.fill(); cx.fillStyle = 'rgba(240,248,250,.6)'; ell(cx, 0, -L * .5, B * .4, 1.2); cx.fill(); }
   const hull = [0, -L * .55, B / 2, -L * .25, B / 2, L * .5, -B / 2, L * .5, -B / 2, -L * .25];
   cx.fillStyle = 'rgba(0,8,16,.35)'; cx.save(); cx.translate(1.2, 1.6); poly(cx, hull); cx.fill(); cx.restore();
   cx.fillStyle = s.kind === 'destroyer' ? '#69727a' : '#3c3632'; poly(cx, hull); cx.fill();
@@ -894,7 +976,7 @@ function crash(x, y, size) { // a wreck reaches the ground: a splash at sea, a b
 }
 function groundAt(y, x) { // what lies under a point on screen
   const [gX, gD] = screenToGround(x == null ? W / 2 : x, y);
-  return TERR.isWater(gX, gD) ? 'sea' : 'land';
+  return TERR.isWater(gX, gD, ROUTE.world) ? 'sea' : 'land';
 }
 function nearestTarget(x, y) {
   let best = null, bd = 1e9;
@@ -927,11 +1009,25 @@ function updateBullets(dt, playing) {
       }
     }
     if (!b.dead && G.boss && hitBoss(b)) { b.dead = true; if (b.k !== 'b') explode(b.x, b.y, .4, true); }
+    if (!b.dead) for (const t of G.torps) if (!t.dead && Math.abs(b.x - t.x) < 7 && Math.abs(b.y - t.y) < 12) { t.dead = b.dead = true; G.score += 50; G.fx.push({ k: 'splash', x: t.x, y: t.y, vx: 0, vy: 0, t: 0, life: .8, r: 7, ground: true }); Snd.hit(); break; }
+    if (!b.dead && G.gnd.length && hitGround(b)) { b.dead = true; if (b.k !== 'b') explode(b.x, b.y, .4, true); }
   }
   G.pb = G.pb.filter(b => !b.dead && b.y > -30 && b.x > -30 && b.x < W + 30 && b.y < H + 30);
   for (const b of G.eb) {
+    b.t += dt;
+    if (b.k === 'rocket') { // a heavy rocket: slow off the rail, then faster, trailing smoke
+      const sp = Math.hypot(b.vx, b.vy), ns = Math.min(b.max || 330, sp + (b.acc || 220) * dt); b.vx *= ns / sp; b.vy *= ns / sp;
+      if (Math.random() < dt * 45) G.fx.push({ k: 'smoke', x: b.x - b.vx * .02, y: b.y - b.vy * .02, vx: rnd(-6, 6), vy: rnd(-6, 6), t: 0, life: .7, r: rnd(2.5, 4), drag: .5, ground: true });
+    }
     b.x += b.vx * dt; b.y += b.vy * dt;
-    if (playing && P.rollT <= 0 && P.inv <= 0 && Math.hypot(b.x - P.x, b.y - P.y) < b.r + 5) { b.dead = true; hurtPlayer(1); continue; }
+    if (b.life && b.t > b.life) { b.dead = true; continue; }
+    if (b.T && b.t >= b.T) { // a shell at the end of its flight: it bursts into splinters
+      b.dead = true; explode(b.x, b.y, .5, true); G.fx.push({ k: 'puff', x: b.x, y: b.y, vx: 0, vy: SCROLL * .4, t: 0, life: 1.6, r: 10, drag: .3 });
+      for (let i = 0; i < 8; i++) shoot(b.x, b.y, i / 8 * TAU + rnd(0, .4), 110, { r: 3, k: 'frag', life: .9 });
+      if (playing && Math.hypot(P.x - b.x, P.y - b.y) < 16) hurtPlayer(b.dmg || 1);
+      continue;
+    }
+    if (playing && P.rollT <= 0 && P.inv <= 0 && Math.hypot(b.x - P.x, b.y - P.y) < b.r + 5) { b.dead = true; hurtPlayer(b.dmg || 1); if (b.k === 'shell' || b.k === 'rocket') explode(b.x, b.y, .5, true); continue; }
     if (playing) for (const w of P.wing) if (w.inv <= 0 && Math.hypot(b.x - w.x, b.y - w.y) < b.r + 6) { b.dead = true; hurtWingman(w); break; }
   }
   G.eb = G.eb.filter(b => !b.dead && b.y < H + 20 && b.y > -40 && b.x > -40 && b.x < W + 40);
@@ -999,7 +1095,7 @@ function groundFires(dt) {
 }
 // barrage balloons over London, floating between the ground and us
 function balloons(dt) {
-  if (G.mode === 'play' && TERR.urban(W / 2, routeD(0)) > .55 && G.balloonT !== undefined) { G.balloonT -= dt; if (G.balloonT <= 0) { G.balloonT = rnd(2.5, 4.5); G.balloons.push({ x: rnd(10, W - 10), y: -60, rot: rnd(-.5, .5), t: rnd(0, 6) }); } }
+  if (G.mode === 'play' && TERR.urban(W / 2, routeD(0), ROUTE.world) > .55 && G.balloonT !== undefined) { G.balloonT -= dt; if (G.balloonT <= 0) { G.balloonT = rnd(2.5, 4.5); G.balloons.push({ x: rnd(10, W - 10), y: -60, rot: rnd(-.5, .5), t: rnd(0, 6) }); } }
   for (const b of G.balloons) { b.y += SCROLL * 1.12 * dt; b.t += dt; }
   G.balloons = G.balloons.filter(b => b.y < H + 120);
 }
@@ -1018,7 +1114,7 @@ function drawBalloon(b, k0) {
   cx.fillStyle = 'rgba(255,255,255,.5)'; ell(cx, -2.2 * k, -5 * k, 1.2 * k, 4 * k); cx.fill();
   cx.restore();
 }
-const PROPS = { spitfire: [[0, -.45, .13]], bf109: [[0, -.46, .12]], ju87: [[0, -.44, .14]], he111: [[-.17, -.2, .07], [.17, -.2, .07]], bf110: [[-.19, -.235, .08], [.19, -.235, .08]], do17: [[-.16, -.215, .07], [.16, -.215, .07]], ju88: [[-.17, -.245, .075], [.17, -.245, .075]], fw200: [[-.27, -.16, .045], [-.13, -.16, .045], [.13, -.16, .045], [.27, -.16, .045]] };
+const PROPS = { spitfire: [[0, -.45, .13]], bf109: [[0, -.46, .12]], ju87: [[0, -.44, .14]], he111: [[-.17, -.2, .07], [.17, -.2, .07]], bf110: [[-.19, -.235, .08], [.19, -.235, .08]], do17: [[-.16, -.215, .07], [.16, -.215, .07]], ju88: [[-.17, -.245, .075], [.17, -.245, .075]], fw200: [[-.27, -.16, .045], [-.13, -.16, .045], [.13, -.16, .045], [.27, -.16, .045]], fw190: [[0, -.45, .13]], ar196: [[0, -.44, .13]], spitfire5: [[0, -.45, .13]] };
 function drawPlane(type, x, y, size, rot, bank, alpha, alt, flash, scale) {
   const k = V.s * V.dpr, sp = planeSprite(type, Math.round(size * k)), w = size * k, sc = scale || 1;
   cx.save(); cx.globalAlpha = .28 * (alpha == null ? 1 : alpha);
@@ -1095,7 +1191,9 @@ function render() {
     cx.fillStyle = 'rgba(240,248,252,' + a * .5 + ')'; ell(cx, f.x * k, f.y * k, f.r * .6 * k, f.r * .4 * k); cx.fill();
   }
   for (const dc of G.decals) { cx.fillStyle = 'rgba(52,40,28,.75)'; ell(cx, dc.x * k, dc.y * k, dc.r * k, dc.r * .9 * k); cx.fill(); cx.strokeStyle = 'rgba(170,150,110,.5)'; cx.lineWidth = 1.2 * k; cx.stroke(); }
+  drawGround(k);
   for (const s of G.ships) drawShip(s, k);
+  drawTorps(k);
   const night = M && M.night && G.mode !== 'title';
   if (night) cx.globalAlpha = .35;
   for (const c of G.clouds) cloud(c, true);
@@ -1127,14 +1225,16 @@ function render() {
     }
   }
   if (G.mode === 'title') for (const [fx, fy] of [[0, 0], [-46, 34], [46, 34]]) drawPlane('spitfire', W / 2 + fx + Math.sin(G.t * .7 + fx) * 4, H * .74 + fy + Math.sin(G.t * .9 + fy) * 3, 56, 0, Math.sin(G.t * .5 + fx) * .12, 1, 1.6, 0);
-  if (G.mode !== 'title') for (const w of P.wing) drawPlane('spitfire', w.x, w.y, 42, 0, P.bank, w.inv > 0 && Math.floor(G.t * 16) % 2 ? .45 : 1, 1.4, w.flash);
-  for (const f of G.friends) drawPlane('spitfire', f.x, f.y, 50, 0, 0, 1, 1.8, 0);
+  if (G.mode !== 'title') for (const w of P.wing) drawPlane(P.plane || 'spitfire', w.x, w.y, 42, 0, P.bank, w.inv > 0 && Math.floor(G.t * 16) % 2 ? .45 : 1, 1.4, w.flash);
+  for (const f of G.friends) drawPlane(P.plane || 'spitfire', f.x, f.y, 50, 0, 0, 1, 1.8, 0);
   if (P.alive && G.mode !== 'title') {
     const rollK = P.rollT > 0 ? Math.cos((1 - P.rollT / .9) * TAU) : 1;
     const blink = P.inv > 0 && P.rollT <= 0 && Math.floor(G.t * 16) % 2;
-    drawPlane('spitfire', P.x, P.y, 56, 0, P.rollT > 0 ? 1 - Math.abs(rollK) : P.bank, blink ? .45 : 1, P.rollT > 0 ? 2 : 1.4, 0, P.rollT > 0 ? 1 + .15 * Math.sin((1 - P.rollT / .9) * Math.PI) : 1);
+    drawPlane(P.plane || 'spitfire', P.x, P.y, 56, 0, P.rollT > 0 ? 1 - Math.abs(rollK) : P.bank, blink ? .45 : 1, P.rollT > 0 ? 2 : 1.4, 0, P.rollT > 0 ? 1 + .15 * Math.sin((1 - P.rollT / .9) * Math.PI) : 1);
   }
   if (night) drawNight(k);
+  drawFlakMarks(k);
+  for (const f of G.fx) if (f.k === 'puff') { const q = f.t / f.life, a = (1 - q) * Math.min(1, q * 8); cx.fillStyle = 'rgba(28,24,22,' + a * .55 + ')'; ell(cx, f.x * k, f.y * k, f.r * (1 + q * 1.2) * k, f.r * (1 + q * 1.2) * k); cx.fill(); if (q < .15) { cx.fillStyle = 'rgba(255,150,60,' + (1 - q / .15) * .7 + ')'; ell(cx, f.x * k, f.y * k, f.r * .5 * k, f.r * .5 * k); cx.fill(); } }
   // bullets: glowing tracers, rockets with flame
   cx.lineCap = 'round';
   cx.globalCompositeOperation = 'lighter';
@@ -1155,6 +1255,16 @@ function render() {
     cx.restore();
   }
   for (const b of G.eb) {
+    if (b.k === 'rocket') { // a fat rocket, flame behind it
+      cx.save(); cx.translate(b.x * k, b.y * k); cx.rotate(Math.atan2(b.vy, b.vx));
+      const fl = cx.createRadialGradient(-10 * k, 0, 0, -10 * k, 0, 10 * k); fl.addColorStop(0, 'rgba(255,240,190,.95)'); fl.addColorStop(1, 'rgba(255,110,30,0)'); cx.fillStyle = fl; ell(cx, -11 * k, 0, 10 * k, 5 * k); cx.fill();
+      cx.globalCompositeOperation = 'source-over'; cx.fillStyle = '#3a3c36'; rr(cx, -7 * k, -2.4 * k, 14 * k, 4.8 * k, 2.4 * k); cx.fill(); cx.fillStyle = '#7a3a26'; ell(cx, 7 * k, 0, 2.2 * k, 2.2 * k); cx.fill();
+      cx.globalCompositeOperation = 'lighter'; cx.restore(); continue;
+    }
+    if (b.k === 'shell') { // a heavy shell: a hot core and a long glow behind
+      const ang = Math.atan2(b.vy, b.vx); cx.strokeStyle = 'rgba(255,140,50,.35)'; cx.lineWidth = 9 * k; cx.beginPath(); cx.moveTo(b.x * k, b.y * k); cx.lineTo((b.x - Math.cos(ang) * 22) * k, (b.y - Math.sin(ang) * 22) * k); cx.stroke();
+      const g2 = cx.createRadialGradient(b.x * k, b.y * k, 0, b.x * k, b.y * k, b.r * 2 * k); g2.addColorStop(0, '#fffbe8'); g2.addColorStop(.35, '#ffb050'); g2.addColorStop(1, 'rgba(255,90,20,0)'); cx.fillStyle = g2; ell(cx, b.x * k, b.y * k, b.r * 2 * k, b.r * 2 * k); cx.fill(); continue;
+    }
     const g = cx.createRadialGradient(b.x * k, b.y * k, 0, b.x * k, b.y * k, b.r * 2.2 * k);
     g.addColorStop(0, '#fffbe0'); g.addColorStop(.3, '#ff9a3a'); g.addColorStop(.7, 'rgba(230,60,20,.5)'); g.addColorStop(1, 'rgba(255,80,20,0)');
     cx.fillStyle = g; ell(cx, b.x * k, b.y * k, b.r * 2.2 * k, b.r * 2.2 * k); cx.fill();
@@ -1229,7 +1339,16 @@ function hud(k) {
     cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, 60 * k, 56 * k, (W - 120) * k, 8 * k, 4 * k); cx.fill();
     cx.fillStyle = '#e0913a'; rr(cx, 60 * k, 56 * k, (W - 120) * left / G.mini.total * k, 8 * k, 4 * k); cx.fill();
   }
-  if (G.final && !G.final.condor) {
+  if (G.tgt) { // a strike: how many of what we came for
+    cx.textAlign = 'center'; cx.fillStyle = 'rgba(239,230,207,.7)'; cx.font = '700 ' + (9 * k) + 'px "Barlow Semi Condensed", sans-serif'; cx.fillText(G.tgt.what, W / 2 * k, 70 * k);
+    const n = G.tgt.need; for (let i = 0; i < n; i++) { const x = W / 2 + (i - (n - 1) / 2) * 13; cx.fillStyle = i < G.tgt.done ? '#ffb02e' : 'rgba(239,230,207,.25)'; rr(cx, (x - 5) * k, 82 * k, 10 * k, 6 * k, 2 * k); cx.fill(); }
+  }
+  if (G.final && G.final.gnd) {
+    const left = G.gnd.filter(o => o.final && gLive(o) && !GK[o.kind].shield).reduce((a, o) => a + Math.max(0, o.hp), 0);
+    cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, 60 * k, 56 * k, (W - 120) * k, 8 * k, 4 * k); cx.fill();
+    cx.fillStyle = '#e0483a'; rr(cx, 60 * k, 56 * k, (W - 120) * left / Math.max(1, G.final.total) * k, 8 * k, 4 * k); cx.fill();
+  }
+  if (G.final && !G.final.condor && !G.final.gnd) {
     const left = G.enemies.filter(e => e.g === G.final.g).reduce((a, e) => a + Math.max(0, e.hp), 0);
     cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, 60 * k, 56 * k, (W - 120) * k, 8 * k, 4 * k); cx.fill();
     cx.fillStyle = '#e0483a'; rr(cx, 60 * k, 56 * k, (W - 120) * left / G.final.total * k, 8 * k, 4 * k); cx.fill();
@@ -1314,4 +1433,4 @@ layout(); muteIcon();
 for (let i = 0; i < 6; i++) G.clouds.push(newCloud(rnd(-100, H), false));
 for (let i = 0; i < 3; i++) G.hiClouds.push(newCloud(rnd(-300, H), true));
 // the screens (ui.js) start the game: UI.init() and the first frame
-window.__sq = { addWingman, setMission, MISSIONS, V, prepaint, chunk, strike, addWingmen, G, P, update, render, startMission, roll, loadout, Save, spawnWave, set god(v) { window.__god = v; } };
+window.__sq = { get gnd() { return G.gnd; }, addWingman, setMission, MISSIONS, V, prepaint, chunk, strike, addWingmen, G, P, update, render, startMission, roll, loadout, Save, spawnWave, set god(v) { window.__god = v; } };
