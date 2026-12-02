@@ -266,7 +266,7 @@ function startMission() {
   if (M.orbit) { const j = orbitJob(); while (!TERR.step(j, 200)); }
   G.diff = 1 + idx * .12; G.spd = Math.min(1.35, 1 + idx * .05); // the later the mission, the more and the faster they fire
   G.hard = M.camp !== 'bob'; if (G.hard) { G.diff *= 1.35; G.spd = Math.min(1.45, G.spd * 1.08); } // after the Battle of Britain: tougher planes, better shots, bigger formations, fewer repairs
-  Object.assign(G, { storm: null, saidV1: false, gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null, ev: 0, extra: [] });
+  Object.assign(G, { nextBoss: null, storm: null, saidV1: false, gnd: [], flak: [], torps: [], tgt: null, sk: 1, hold: null, ev: 0, extra: [] });
   if (M.ground) gSpawnList(M.ground);
   if (M.setup) SETUPS[M.setup]();
   for (const o of G.gnd) gScreen(o);
@@ -349,7 +349,7 @@ function spawnWave(w) {
     G.mini = { e, total: 80 + 30 }; G.msg = { text: 'FORMATION LEADER', sub: '', t: 0 }; Snd.radio();
     for (let i = 0; i < 2; i++) { G.groups[g].left++; G.groups[g].n++; enemy('bf109', W * (.2 + .6 * i), -200 - i * 30, 'escort', { g, ph: i }); }
   }
-  if (kind === 'condor' || kind === 'gigant') spawnBoss(kind);
+  if (kind === 'condor' || kind === 'gigant' || kind === 'mistel') spawnBoss(kind);
   // torpedo bombers, low over the water, each with a ship picked out
   if (kind === 'torp') for (let i = 0; i < n; i++) enemy(type, o.from > 0 ? W + 70 + i * 50 : -70 - i * 50, (o.y || 200) + (i - (n - 1) / 2) * 64, 'torpedo', { g, ph: i, dir: -o.from, alt: .35, noTurret: true, hp: 8, max: 8 });
   if (kind === 'comb') for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1; enemy(type, side > 0 ? W + 70 + (i >> 1) * 14 : -70 - (i >> 1) * 14, 70 + (i >> 1) * 58, 'torpedo', { g, ph: i, dir: -side, alt: .35, noTurret: true, hp: 8, max: 8 }); } // line abreast from both sides at once: the Golden Comb
@@ -371,7 +371,7 @@ function spawnFinal(f) {
   }
   spawnWave([t, kind, type, n, o]);
   const g = groupId;
-  G.final = kind === 'condor' || kind === 'gigant' ? { condor: true } : { g, label, total: G.enemies.filter(e => e.g === g).reduce((a, e) => a + e.max, 0) };
+  G.final = kind === 'condor' || kind === 'gigant' || kind === 'mistel' ? { condor: true } : { g, label, total: G.enemies.filter(e => e.g === g).reduce((a, e) => a + e.max, 0) };
   G.msg = { text: label, sub, t: 0 }; Snd.radio();
 }
 
@@ -387,7 +387,11 @@ const BOSSES = {
     engines: [-.36, -.24, -.12, .12, .24, .36],
     parts: [['turret', 0, -.38, 26, 15, 1, { gun: 'nose' }], ['turret', -.2, -.06, 24, 13, 1, { gun: 'twin' }], ['turret', .2, -.06, 24, 13, 1, { gun: 'twin' }], ['turret', 0, .1, 30, 15, 1, { gun: 'ring' }],
       ...[-.36, -.24, -.12, .12, .24, .36].map((x, i) => ['eng', x, -.14, 18, 11, 2, { eng: [i] }]), ['core', 0, .02, 190, 40, 3, {}]],
-    hull: (dx, dy) => (Math.abs(dx) < .49 && dy > -.16 && dy < .02) || (Math.abs(dx) < .07 && dy > -.44 && dy < .44) || (Math.abs(dx) < .17 && dy > .34 && dy < .44) }
+    hull: (dx, dy) => (Math.abs(dx) < .49 && dy > -.16 && dy < .02) || (Math.abs(dx) < .07 && dy > -.44 && dy < .44) || (Math.abs(dx) < .17 && dy > .34 && dy < .44) },
+  mistel: { sprite: 'mistel', S: 210, name: 'THE MISTEL', sub: 'A flying bomb the size of a bomber', down: ['THE MISTEL IS DOWN', 'It blew up short of the fleet'], escort: 'fw190', core: [20, 50], dive: true, engY: -.24,
+    engines: [-.17, .17],
+    parts: [['turret', 0, -.06, 46, 14, 1, { gun: 'twin' }], ['eng', -.17, -.24, 26, 11, 1, { eng: [0] }], ['eng', .17, -.24, 26, 11, 1, { eng: [1] }], ['core', 0, -.04, 50, 34, 2, {}]], hy: 80,
+    hull: (dx, dy) => (Math.abs(dx) < .48 && dy > -.1 && dy < .06) || (Math.abs(dx) < .06 && dy > -.42 && dy < .42) }
 };
 function spawnBoss(id) {
   const def = BOSSES[id || 'condor'], S = def.S;
@@ -402,6 +406,7 @@ function spawnBoss(id) {
 const bossPt = (B, lx, ly) => [B.x - lx * B.S, B.y - ly * B.S];
 function bossHull(B, x, y) { return B.def.hull((x - B.x) / B.S, (B.y - y) / B.S); } // is (x, y) over the plane at all?
 function updateBoss(dt, playing) {
+  if (!G.boss && G.nextBoss && playing && (G.nextBoss.t -= dt) <= 0) { spawnBoss(G.nextBoss.id); G.nextBoss = null; }
   const B = G.boss; if (!B) return;
   B.t += dt;
   if (B.dying) { // going down: spinning slowly, smaller, burning
@@ -412,9 +417,24 @@ function updateBoss(dt, playing) {
     if (B.dying > 3.2 && !B.gone) { B.gone = true; explode(B.x, B.y, 3.2, true); Snd.boom(3); G.flash = .8; G.msg = { text: B.def.down[0], sub: B.def.down[1], t: 0 }; for (let i = 0; i < 40; i++) G.items.push({ k: 'coin', x: B.x + rnd(-80, 80), y: B.y + rnd(-60, 60), vx: rnd(-80, 80), vy: rnd(-90, 20), t: 0 }); B.endT = 1.8; }
     return;
   }
+  if (B.def.dive && B.phase === 2 && playing) { // released: the bomb dives on the nearest ship
+    const live = G.ships.filter(s => !s.sunk), s = live.sort((a, b) => Math.hypot(a.x - B.x, a.y - B.y) - Math.hypot(b.x - B.x, b.y - B.y))[0];
+    if (!B.diving) { B.diving = 1; B.dsp = 30; G.msg = { text: 'SHE IS DIVING', sub: 'The bomb is away. Stop it before it hits', t: 0 }; Snd.siren(); }
+    if (s) {
+      B.dsp = Math.min(100, B.dsp + 14 * dt); const dx = s.x - B.x, dy = s.y - B.y, d = Math.hypot(dx, dy) || 1;
+      B.x += dx / d * B.dsp * dt; B.y += dy / d * B.dsp * dt; B.rotD = Math.atan2(dy, dx) - Math.PI / 2; B.S = Math.max(150, B.S - 12 * dt);
+      if (d < 26) { // it hits: the ship goes, and another is on its way
+        s.hp = 0; s.sunk = true; explode(s.x, s.y, 3); Snd.boom(3); G.flash = .8; G.boss = null;
+        if (G.ships.some(x => !x.sunk)) { G.msg = { text: 'A SHIP IS HIT', sub: 'Another Mistel is coming', t: 0 }; G.nextBoss = { id: 'mistel', t: 3 }; }
+        return;
+      }
+    }
+    for (const e of B.engines) if (Math.random() < dt * 10) { const [ex, ey] = bossPt(B, e.x, -.24); G.fx.push({ k: 'smoke', x: ex, y: ey, vx: 0, vy: -20, t: 0, life: 1, r: 6, drag: .4, ground: true }); }
+    return;
+  }
   const k = Math.min(1, B.t / 7);
   const sway = B.phase === 3 ? 60 : 40, sp = B.phase === 3 ? .55 : .35;
-  const tx = W / 2 + Math.sin(B.t * sp) * sway, ty = 168 + Math.sin(B.t * .6) * 14;
+  const tx = W / 2 + Math.sin(B.t * sp) * sway, ty = (B.def.hy || 168) + Math.sin(B.t * .6) * 14;
   B.x += (tx - B.x) * Math.min(1, dt * (k < 1 ? .6 : 1.4)); B.y += (ty - B.y) * Math.min(1, dt * (k < 1 ? .5 : 1.4));
   for (const e of B.engines) if (e.fire > 0 && Math.random() < dt * 18) { const [ex, ey] = bossPt(B, e.x, B.def.engY || -.06); G.fx.push({ k: 'smoke', x: ex + rnd(-4, 4), y: ey, vx: rnd(-10, 10), vy: -40, t: 0, life: 1.3, r: rnd(6, 10), drag: .4, ground: true }); G.fx.push({ k: 'fire', x: ex + rnd(-4, 4), y: ey + rnd(-4, 4), vx: 0, vy: -30, t: 0, life: .35, r: rnd(5, 9), drag: 1 }); }
   // the phase moves on when everything in it is gone
@@ -507,7 +527,7 @@ function update(dt) {
     while (G.wave < M.waves.length && G.t >= M.waves[G.wave][0]) {
       const w = M.waves[G.wave++]; spawnWave(w);
       // after Britain the sky is never empty: each wave brings a second group in behind it, from another side
-      if (G.hard && !G.finalSpawned) { const ft = M.fighter || 'bf109', alt = [['rise', 3, {}], ['pass', 3, { side: 1 }], ['hunt', 2, { stay: 12 }], ['cross', 3, { from: -1, y: 140 }], ['pass', 3, { side: -1 }], ['hunt', 2, { stay: 12 }], ['cross', 3, { from: 1, y: 180 }]][G.wave % 7]; G.extra.push([G.t + 3.6, alt[0], ft, alt[1], alt[2]]); }
+      if (G.hard && !G.finalSpawned && !M.noEcho) { const ft = M.fighter || 'bf109', alt = [['rise', 3, {}], ['pass', 3, { side: 1 }], ['hunt', 2, { stay: 12 }], ['cross', 3, { from: -1, y: 140 }], ['pass', 3, { side: -1 }], ['hunt', 2, { stay: 12 }], ['cross', 3, { from: 1, y: 180 }]][G.wave % 7]; G.extra.push([G.t + 3.6, alt[0], ft, alt[1], alt[2]]); }
     }
     for (const x of G.extra) if (!x.done && G.t >= x[0] && !G.finalSpawned) { x.done = true; spawnWave(x); }
     while (M.events && G.ev < M.events.length && G.t >= M.events[G.ev][0]) { const [, name, o] = M.events[G.ev++]; EVENTS[name](o || {}); }
@@ -890,7 +910,7 @@ function drawTorps(k) {
 /* ---------- the convoy ---------- */
 function spawnConvoy() {
   const v = SCROLL - 1.5; // they sail the way we fly, a little slower
-  G.ships = (M.camp === 'nor' ? [[146, 125, 'collier'], [214, 100, 'collier'], [146, 250, 'collier'], [214, 225, 'collier'], [180, 370, 'destroyer']] : [[110, 120, 'collier'], [235, 95, 'collier'], [110, 245, 'collier'], [235, 220, 'collier'], [172, 365, 'destroyer']])
+  G.ships = (M.camp === 'fra' ? [[146, 300, 'collier'], [214, 275, 'collier'], [146, 420, 'collier'], [214, 395, 'collier'], [180, 515, 'destroyer']] : M.camp === 'nor' ? [[146, 125, 'collier'], [214, 100, 'collier'], [146, 250, 'collier'], [214, 225, 'collier'], [180, 370, 'destroyer']] : [[110, 120, 'collier'], [235, 95, 'collier'], [110, 245, 'collier'], [235, 220, 'collier'], [172, 365, 'destroyer']])
     .map(([x, y, kind]) => ({ x, y, kind, v, L: kind === 'destroyer' ? 92 : 80, B: kind === 'destroyer' ? 12 : 16, hp: kind === 'destroyer' ? 5 : 4, max: kind === 'destroyer' ? 5 : 4, t: rnd(0, 5), sunk: false, sink: 0, flash: 0 }));
 }
 function hitShip(s) {

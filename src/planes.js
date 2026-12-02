@@ -261,6 +261,14 @@ const PLANES = {
     finish(c, L, () => bodyPath(c, L, 0, -.44, .42, hw), camo, 'body', { hw: .042, seed: 76, after: () => { c.fillStyle = '#1a1a18'; for (const x of [-.012, -.004, .004, .012]) c.fillRect((x - .002) * L, -.36 * L, .004 * L, .02 * L); } });
     glass(c, L, () => { c.beginPath(); c.ellipse(0, -.1 * L, .022 * L, .06 * L, 0, 0, TAU); });
   },
+  // the Mistel: a Ju 88 packed with explosive, flown into its target by the Fw 190 riding on its back
+  mistel(c, L) {
+    PLANES.ju88(c, L);
+    c.fillStyle = '#c8b040'; c.beginPath(); c.ellipse(0, -.37 * L, .05 * L, .03 * L, 0, 0, TAU); c.fill(); // the warhead nose in place of the cockpit
+    c.strokeStyle = '#2a2c28'; c.lineWidth = L * .006; c.beginPath(); for (const s of [-1, 1]) { c.moveTo(s * .04 * L, -.06 * L); c.lineTo(s * .13 * L, -.1 * L); c.moveTo(0, .1 * L); c.lineTo(0, .04 * L); } c.stroke(); // the struts
+    c.save(); c.translate(0, -.02 * L); c.scale(.56, .56); c.globalAlpha = .35; c.fillStyle = '#000'; c.translate(.03 * L, .04 * L); c.beginPath(); c.ellipse(0, 0, .48 * L, .1 * L, 0, 0, TAU); c.fill(); c.restore();
+    c.save(); c.translate(0, -.04 * L); c.scale(.56, .56); PLANES.fw190(c, L); c.restore();
+  },
   // the V-1: a stubby cigar with short wings, its pulse jet riding on its back
   v1(c, L) {
     const col = () => { c.fillStyle = '#6e7466'; c.fillRect(-L, -L, 2 * L, 2 * L); };

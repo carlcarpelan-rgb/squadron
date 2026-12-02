@@ -365,7 +365,116 @@ Object.assign(MISSIONS, {
     final: [100, 'gigant', 'me323', 1, {}, 'THE GIGANT', 'Six engines, and a company of men inside']
   }
 });
+/* ===================== France =====================
+   Normandy: the sea, the beach at D 1.35 (obstacles on it), the bluff, then the bocage, and the main road
+   (X 100 to 250). Diver is flown over Kent, on the English ground, out towards the coast. */
+const FC = TERR.F_COAST;
+const site = (t, x, o) => [[t, 'ramp', x, Object.assign({ hd: Math.PI / 2 + .45, tgt: true }, o)], [t + 1.4, 'ski', x + (x < 180 ? 70 : -70), Object.assign({ hd: 0, tgt: true }, o)], [t - 1, 'heavy', x < 180 ? 320 : 40, o && o.final ? { final: true, grp: 'fin' } : {}], [t + 3, 'flak', x + (x < 180 ? 30 : -30), o && o.final ? { final: true, grp: 'fin' } : {}]];
+Object.assign(MISSIONS, {
+  fra1: {
+    camp: 'fra', name: 'Noball', date: 'February 1944', where: 'The Pas-de-Calais', tags: ['FEBRUARY 1944', 'NOBALL', 'V-1 SITES'],
+    brief: ['In the woods behind the French coast the Germans are building launching ramps, all aimed at London, and the buildings shaped like skis where the flying bombs are kept.',
+      'Destroy six of the ramps and their buildings. The sites are ringed with flak, and some of the ramps are already finished.'],
+    start: { text: 'NOBALL TARGETS', sub: 'February 1944 · the Pas-de-Calais' },
+    route: { d0: FC + 260, dir: 1, world: 'normandy' }, scroll: 36, fighter: 'fw190', obj: 'strike', need: 6, what: 'SITES DESTROYED', short: 'Too many sites left standing',
+    win: ['The sites are wrecked', 'Smoking rubble where the ramps stood. Fewer of them will fly at London.'],
+    ground: [
+      ...site(12, 110), [18, 'flak37', 300], ...site(30, 250), [38, 'heavy', 90], ...site(50, 120), [57, 'flak', 300], ...site(70, 240), [77, 'heavy', 70], [84, 'flak37', 280],
+      [97, 'ramp', 110, { hd: Math.PI / 2 + .45, tgt: true, final: true, grp: 'fin' }], [98.5, 'ski', 200, { hd: 0, tgt: true, final: true, grp: 'fin' }],
+      [101, 'ramp', 260, { hd: Math.PI / 2 + .45, tgt: true, final: true, grp: 'fin', hold: { y: 180, T: 999, grp: 'fin' } }], [99, 'heavy', 320, { final: true, grp: 'fin' }], [99, 'heavy', 40, { final: true, grp: 'fin' }], [102, 'flak', 180, { final: true, grp: 'fin' }]
+    ],
+    waves: [
+      [4, 'v', 'fw190', 4, { x: .5 }], [11, 'four', 'bf109', 4, { x: .4 }], [18, 'hunt', 'fw190', 2, {}], [25, 'pass', 'fw190', 4, { side: 1 }],
+      [33, 'heavy', 'bf110', 2, { rockets: true }], [41, 'four', 'fw190', 4, { x: .6, red: true }], [49, 'rise', 'bf109', 4, {}], [57, 'hunt', 'fw190', 3, {}],
+      [65, 'four', 'fw190', 4, { x: .4 }], [73, 'pass', 'bf109', 4, { side: -1, red: true }], [81, 'hunt', 'fw190', 3, {}], [89, 'four', 'fw190', 4, { x: .5 }]
+    ],
+    final: [100, 'ground', null, 0, {}, 'THE BIG SITE', 'Two ramps ready to fire']
+  },
+  fra2: {
+    camp: 'fra', name: 'D-Day', date: '6 June 1944', where: 'Over the beaches', tags: ['6 JUNE 1944', 'NORMANDY', 'THE LANDINGS'],
+    brief: ['The landing craft are going in. On the bluffs above the beach the bunkers are waiting for them: casemates with guns that fire straight down the sand, and machine-gun pits.',
+      'Silence eight of the beach defences before the first wave reaches the shore. Then go inland and find the battery that is shelling the beach.'],
+    start: { text: 'D-DAY', sub: '6 June 1944 · over the beaches' },
+    route: { d0: FC - 1330, dir: 1, world: 'normandy' }, scroll: 30, fighter: 'fw190', obj: 'strike', need: 8, what: 'DEFENCES SILENCED', short: 'The beach defences are still firing',
+    win: ['The beach is ours', 'The bunkers are silent and the troops are off the sand. The way inland is open.'],
+    ground: [
+      ...[[60, -120], [120, -160], [200, -110], [280, -170], [90, -330], [170, -300], [250, -350], [320, -310], [60, -520], [140, -480], [220, -540], [300, -500]].map(([x, dd]) => ['abs', 'lcvp', x, FC + dd, { hd: Math.PI / 2, v: 22 }]),
+      ['abs', 'allydd', 40, FC - 640, { hd: 0, v: 0 }], ['abs', 'allydd', 320, FC - 820, { hd: Math.PI, v: 0 }],
+      ['abs', 'casemate', 70, FC + 44, { hd: -Math.PI / 2, tgt: true, grp: 'beach' }], ['abs', 'casemate', 290, FC + 40, { hd: -Math.PI / 2, tgt: true, grp: 'beach', hold: { y: 250, T: 55, grp: 'beach' } }],
+      ['abs', 'casemate', 180, FC + 70, { hd: -Math.PI / 2, tgt: true, grp: 'beach' }],
+      ...[[30, 30], [125, 34], [230, 32], [340, 36], [100, 78], [260, 80]].map(([x, dd]) => ['abs', 'tobruk', x, FC + dd, { tgt: true, grp: 'beach' }]),
+      ['abs', 'heavy', 40, FC + 120, { tgt: true, grp: 'beach' }], ['abs', 'heavy', 320, FC + 130, { tgt: true, grp: 'beach' }], ['abs', 'flak', 180, FC + 140, {}],
+      [58, 'flak', 70], [62, 'heavy', 300], [66, 'halftrack', 'road', { v: -10 }], [70, 'flak37', 60], [74, 'tank', 'road', { off: 6, v: -10 }], [78, 'flak', 290], [82, 'truck', 'road', { off: -6, v: -12 }],
+      [97, 'casemate', 120, { hd: -Math.PI / 2, final: true, grp: 'fin' }], [97, 'casemate', 250, { hd: -Math.PI / 2, final: true, grp: 'fin' }], [100, 'heavy', 60, { final: true, grp: 'fin' }],
+      [101, 'tobruk', 190, { final: true, grp: 'fin', hold: { y: 200, T: 999, grp: 'fin' } }], [99, 'tobruk', 320, { final: true, grp: 'fin' }]
+    ],
+    events: [[34, 'priller', { y: 380 }]],
+    waves: [
+      [6, 'four', 'fw190', 4, { x: .5 }], [16, 'hunt', 'fw190', 2, {}], [27, 'pass', 'fw190', 4, { side: 1 }], [44, 'heavy', 'ju88', 2, {}],
+      [52, 'four', 'fw190', 4, { x: .4, red: true }], [62, 'hunt', 'fw190', 3, {}], [72, 'rise', 'bf109', 4, {}], [82, 'four', 'fw190', 4, { x: .6 }], [90, 'hunt', 'fw190', 2, {}]
+    ],
+    final: [100, 'ground', null, 0, {}, 'THE BATTERY', 'Two casemates shelling the beach']
+  },
+  fra3: {
+    camp: 'fra', name: 'The Bocage', date: 'June 1944', where: 'South of Bayeux', tags: ['JUNE 1944', 'THE BOCAGE', 'ARMED RECONNAISSANCE'],
+    brief: ['The panzer divisions are coming up to the front, moving by road between the hedges. In daylight they are ours.',
+      'Destroy twelve vehicles on the roads. Watch the hedgerows: there is flak in every orchard, and the heavy tanks are on the move.'],
+    start: { text: 'ROADS IN SIGHT', sub: 'June 1944 · the bocage' },
+    route: { d0: 2600, dir: 1, world: 'normandy' }, scroll: 34, fighter: 'fw190', obj: 'strike', need: 12, what: 'VEHICLES DESTROYED', short: 'Too many got through to the front',
+    win: ['The roads are blocked', 'Burnt-out tanks in the lanes. That division reaches the front a day late and half the size.'],
+    ground: [
+      [6, 'flak', 60], [9, 'flak37', 300],
+      ...col(10, 6, 3.3, ['truck', 'tank', 'halftrack', 'truck', 'fueltruck', 'tank'], { v: -10 }),
+      [32, 'heavy', 70], [35, 'flak', 300],
+      ...col(36, 6, 3.2, ['tank', 'truck', 'fueltruck', 'tank', 'halftrack', 'truck'], { v: 8 }),
+      [58, 'flak37', 50], [61, 'heavy', 310],
+      ...col(62, 6, 3.2, ['halftrack', 'tank', 'truck', 'tank', 'fueltruck', 'truck'], { v: -10 }),
+      [85, 'flak', 80],
+      [97, 'tiger', 'road', { off: -10, final: true, grp: 'fin' }], [99, 'tiger', 'road', { off: 10, final: true, grp: 'fin' }], [96, 'halftrack', 'road', { off: 34, final: true, grp: 'fin' }],
+      [101, 'fueltruck', 'road', { off: -32, final: true, grp: 'fin', hold: { y: 180, T: 999, grp: 'fin' } }], [100, 'flak', 'road', { off: 70, final: true, grp: 'fin' }]
+    ],
+    events: [[50, 'tigers', { n: 2, tgt: true }], [74, 'jets', { n: 2 }]],
+    waves: [
+      [4, 'v', 'fw190', 4, { x: .5 }], [11, 'four', 'bf109', 4, { x: .4 }], [18, 'hunt', 'fw190', 2, {}], [25, 'pass', 'fw190', 4, { side: -1 }],
+      [33, 'heavy', 'bf110', 2, { rockets: true }], [41, 'four', 'fw190', 4, { x: .6, red: true }], [49, 'rise', 'bf109', 4, {}], [57, 'hunt', 'fw190', 3, {}],
+      [65, 'four', 'fw190', 4, { x: .4 }], [81, 'hunt', 'fw190', 3, { red: true }], [89, 'four', 'fw190', 4, { x: .5 }]
+    ],
+    final: [100, 'ground', null, 0, {}, 'THE TIGERS', 'Two Tigers and their fuel, at the crossroads']
+  },
+  fra4: {
+    camp: 'fra', name: 'Diver', date: 'July 1944', where: 'Over Kent', tags: ['JULY 1944', 'OPERATION DIVER', 'FLYING BOMBS'],
+    brief: ['The flying bombs are coming over the Channel day and night, straight for London. They are faster than most of our fighters and they do not turn.',
+      'Shoot down twenty-two of them over Kent. Not too close: when the warhead goes up, it takes everything near it.'],
+    start: { text: 'DIVER PATROL', sub: 'July 1944 · over Kent' },
+    route: { d0: 6 * STRIP, dir: -1 }, scroll: 40, noEcho: true, obj: 'airstrike', need: 22, what: 'V-1s DOWN', short: 'Too many reached London',
+    win: ['London is spared', 'Twenty-two fewer craters in the city. The patrols will fly again tonight.'],
+    waves: [
+      [4, 'v1s', 'v1', 3, { tgt: true }], [10, 'v1s', 'v1', 3, { tgt: true }], [16, 'v1s', 'v1', 4, { tgt: true }], [22, 'four', 'bf109', 4, { x: .5 }],
+      [28, 'v1s', 'v1', 4, { tgt: true }], [34, 'v1s', 'v1', 3, { tgt: true }], [40, 'bombers', 'he111', 2, { v1: true }], [46, 'v1s', 'v1', 4, { tgt: true }],
+      [52, 'v1s', 'v1', 3, { tgt: true }], [64, 'v1s', 'v1', 4, { tgt: true }], [70, 'bombers', 'he111', 3, { v1: true }], [76, 'v1s', 'v1', 4, { tgt: true }],
+      [82, 'four', 'fw190', 4, { x: .4 }], [86, 'v1s', 'v1', 4, { tgt: true }], [92, 'v1s', 'v1', 3, { tgt: true }]
+    ],
+    events: [[58, 'v1salvo', { n: 5 }]],
+    final: [100, 'v1s', 'v1', 8, { tgt: true }, 'THE LAST SALVO', 'Eight at once, spread across the sky']
+  },
+  fra5: {
+    camp: 'fra', name: 'The Seine Bay', date: '24 June 1944', where: 'Off the beachhead', tags: ['24 JUNE 1944', 'THE SEINE BAY', 'MISTEL'],
+    brief: ['The invasion fleet lies off the beaches, and the Luftwaffe has something new for it: a bomber full of explosive, flown at the ships by the fighter riding on its back.',
+      'Cover the ships. Knock out the fighter and the engines and the bomb is let go: then it dives. Stop it before it reaches a ship.'],
+    start: { text: 'FLEET COVER', sub: '24 June 1944 · the Seine Bay' },
+    route: { d0: -3200, dir: 1, world: 'normandy' }, scroll: 26, fighter: 'fw190', obj: 'convoy',
+    win: ['The fleet is safe', 'The Mistel went into the sea. The ships keep unloading.'],
+    ground: [['abs', 'allydd', 50, -2200, { hd: Math.PI / 2, v: 12 }], ['abs', 'allydd', 310, -1500, { hd: Math.PI / 2, v: 12 }], ['abs', 'allydd', 60, -800, { hd: Math.PI / 2, v: 12 }]],
+    waves: [
+      [7, 'divebomb', 'fw190', 3, {}], [13, 'four', 'fw190', 4, { x: .5 }], [19, 'torp', 'ju88', 2, { from: -1, y: 170 }], [25, 'divebomb', 'fw190', 4, { red: true }],
+      [32, 'hunt', 'fw190', 3, {}], [38, 'torp', 'ju88', 2, { from: 1, y: 240 }], [45, 'block', 'ju88', 3, { bomb: true }], [52, 'divebomb', 'fw190', 4, {}],
+      [64, 'four', 'fw190', 4, { x: .4, red: true }], [70, 'torp', 'ju88', 2, { from: -1, y: 150 }], [71, 'torp', 'ju88', 2, { from: 1, y: 280 }], [78, 'divebomb', 'fw190', 4, {}], [86, 'hunt', 'fw190', 3, {}]
+    ],
+    events: [[58, 'jets', { n: 3 }]],
+    final: [96, 'mistel', 'mistel', 1, {}, 'THE MISTEL', 'A flying bomb the size of a bomber']
+  }
+});
 for (const id of ['bob1', 'bob2', 'bob3', 'bob4', 'bob5']) MISSIONS[id].camp = 'bob';
-const CAMPAIGN_MISSIONS = { bob: ['bob1', 'bob2', 'bob3', 'bob4', 'bob5'], nor: ['nor1', 'nor2', 'nor3', 'nor4', 'nor5'], naf: ['naf1', 'naf2', 'naf3', 'naf4', 'naf5'] };
+const CAMPAIGN_MISSIONS = { bob: ['bob1', 'bob2', 'bob3', 'bob4', 'bob5'], nor: ['nor1', 'nor2', 'nor3', 'nor4', 'nor5'], naf: ['naf1', 'naf2', 'naf3', 'naf4', 'naf5'], fra: ['fra1', 'fra2', 'fra3', 'fra4', 'fra5'] };
 const MISSION_ORDER = [].concat(...Object.values(CAMPAIGN_MISSIONS));
 const MENU_ROUTE = { d0: 0, dir: 1 };

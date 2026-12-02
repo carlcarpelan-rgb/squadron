@@ -431,6 +431,7 @@ const EVENTS = {
     spawnWave([0, 'cross', 'fw190', 2, { from: 1, y: o.y || 360 }]); for (const e of G.enemies) if (e.g === groupId) e.alt = .3;
     G.msg = { text: 'TWO FOCKE-WULFS', sub: 'Strafing along the beach', t: 0 }; Snd.radio();
   },
+  jets(o) { spawnWave([0, 'jets', 'me262', o.n || 2, {}]); G.msg = { text: 'JETS!', sub: 'Me 262s, faster than anything we have', t: 0 }; Snd.radio(); },
   v1salvo(o) { spawnWave([0, 'v1s', 'v1', o.n || 5, { tgt: true }]); if (G.tgt) G.tgt.total += o.n || 5; G.msg = { text: 'A SALVO', sub: 'Five at once from the coast', t: 0 }; Snd.siren(); },
   smoke(o) { // the smoke generators on the shores open up, and the fjord fills with smoke
     for (const g of G.gnd) if (g.kind === 'smoke') g.on = true;
